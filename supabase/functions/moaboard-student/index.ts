@@ -1,6 +1,7 @@
 // 모아보드 학생 쪽. 학생은 DB 를 직접 쓰지 못하고 이 함수만 거친다(세션·참여 자격은 공통 입구 studentRequest 가 확인).
 //   content_id = 보드 id                    : 그 보드 하나
-//   content_id = APP_ENTRY_ID(수업 흐름 앱 전체) : "boards" 로 선생님 보드 목록 → 고른 board_id 로 나머지 action
+//   content_id = APP_ENTRY_ID(수업 흐름 앱 전체) : "boards" 로 선생님 보드 목록 → 고른 보드 id 를 content_id 로 나머지 action
+//     (studentRequest 의 entry: 앱 전체 자격으로 이 앱의 다른 보드도 통과. 그 보드가 이 학생의 선생님 것인지는 아래에서 s.teacher_id 로 확인)
 // action
 //   boards      보드 고르기 목록(APP_ENTRY_ID 일 때만)
 //   board       보드·칸·글(확인 전 글은 쓴 학생에게만, 친구 이름 숨기기 반영)
@@ -42,7 +43,7 @@ const POST_COLS = "id, board_id, section_id, position, student_id, by_teacher, a
 const ACTIONS = ["boards", "board", "post", "edit", "delete", "comment", "uncomment", "react", "upload_url"];
 
 Deno.serve(async (req: Request) => {
-  const r = await studentRequest(req, SLUG);
+  const r = await studentRequest(req, SLUG, { entry: true });
   if ("res" in r) return r.res;
   const { admin, s, b, content_id } = r;
   const action = String(b.action ?? "");
@@ -58,7 +59,8 @@ Deno.serve(async (req: Request) => {
     return json(req, { ok: true, boards: data ?? [] });
   }
 
-  const boardId = content_id === APP_ENTRY_ID ? b.board_id : content_id;
+  const boardId = content_id === APP_ENTRY_ID ? b.board_id : content_id;   // board_id: 예전 화면(앱 전체 + board_id)과도 맞게
+  // 이 학생의 선생님 보드만(다른 선생님 보드 번호를 넣어도 찾지 못해요), 휴지통 보드는 빼요
   if (!isUuid(boardId)) return json(req, { error: "bad_request" }, 400);
   const { data: board } = await admin.from("moaboard_boards").select(BOARD_COLS).eq("id", boardId).eq("teacher_id", s.teacher_id).is("deleted_at", null).maybeSingle();
   if (!board) return fail(404, "not_found", "보드를 찾지 못했어요. 선생님께 확인해 주세요.");

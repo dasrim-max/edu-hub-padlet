@@ -1,34 +1,21 @@
-// 학생용 저장소: 학생은 DB 를 직접 쓰지 못하고 서버 함수 moaboard-student 만 부른다.
+// 학생용 저장소: 학생은 DB 를 직접 쓰지 못하고 서버 함수 moaboard-student 만 부른다(me.call: 세션·입장 시간·오류 문구는 공통 모듈이 맡아요).
 // 화면(board.js)이 부르는 함수 이름은 교사용(api-teacher.js)과 같다. 교사만 쓰는 것(칸·확인·옮기기)은 없다.
-import { studentCall } from "/shared/student.js";
 import { uploadWith } from "/shared/files.js";
 
 const FN = "moaboard-student";
 const POLL_MS = 5000;   // 학생 화면은 5초마다 다시 읽어요(화면이 보일 때만)
 
-/** 서버가 준 문구를 화면에 그대로 보여 주려고 오류에 담아요 */
-function fail(r) {
-  const e = new Error(r.data?.message || "잠시 후 다시 해 주세요.");
-  e.userMessage = r.data?.message || (r.status === 0 ? "인터넷 연결을 확인해 주세요." : "");
-  return e;
-}
-
 /**
- * @param o.me         initStudent 가 돌려준 학생(token, logout)
- * @param o.contentId  주소의 c (보드 id 또는 APP_ENTRY_ID)
- * @param o.boardId    APP_ENTRY_ID 로 들어왔을 때 학생이 고른 보드
+ * @param o.me       initStudent·initApp 이 돌려준 학생(me.call)
+ * @param o.boardId  열 보드. "앱 전체"로 들어와 고른 보드도 이 번호로 불러요(서버가 이 선생님 보드인지 확인)
  */
-export function createStudentApi({ me, contentId, boardId = null }) {
+export function createStudentApi({ me, boardId }) {
   let last = null, lastAt = 0;
   const subs = new Set();
   const notify = () => subs.forEach((fn) => fn());
 
-  async function call(action, body = {}) {
-    const r = await studentCall(FN, { session_token: me.token, content_id: contentId, board_id: boardId ?? undefined, action, ...body });
-    if (r.status === 401) { await me.logout({ reason: "expired" }); throw fail(r); }
-    if (!r.data?.ok) throw fail(r);
-    return r.data;
-  }
+  /** 오류는 HubError(e.message = 학생에게 보여 줄 한국어 문구). 입장 시간이 끝나면 공통 모듈이 입장 화면으로 보내요 */
+  const call = (action, body = {}) => me.call(FN, { ...body, action, content_id: boardId });
   const urlKeep = new Map();   // 파일 key → { url, at }
   const KEEP_MS = 50 * 60 * 1000;
   /** 같은 파일은 50분 동안 처음 받은 주소를 그대로(5초마다 다시 읽어도 사진을 새로 받지 않게). 1시간이 되기 전에 새 주소로 */
@@ -55,10 +42,7 @@ export function createStudentApi({ me, contentId, boardId = null }) {
   }
 
   return {
-    /** APP_ENTRY_ID 로 들어왔을 때 보드 고르기 목록 */
-    async listBoards() { return (await call("boards")).boards; },
-    async getBoard(id) {
-      if (id) boardId = contentId === id ? null : id;
+    async getBoard() {
       if (last && Date.now() - lastAt < 1500) return structuredClone(last);   // 방금 쓴 결과가 있으면 다시 부르지 않아요
       const d = keepUrls(await call("board"));
       last = { board: d.board, sections: d.sections, posts: d.posts }; lastAt = Date.now();
@@ -72,7 +56,6 @@ export function createStudentApi({ me, contentId, boardId = null }) {
     addComment: (id, body) => write("comment", { post_id: id, body }),
     deleteComment: (_postId, commentId) => write("uncomment", { comment_id: commentId }),
 
-    /** 서버가 만든 내 폴더 주소로 바로 올려요(10분 유효). 미리보기는 이 기기의 파일로 */
     /** 서버(공통 파일 모듈)가 준 내 폴더 주소로 올려요. 사진은 올리기 전에 줄여요(공통 모듈). 미리보기는 이 기기의 파일로 */
     async uploadFile(file, kind, shrink) {
       const up = await uploadWith((meta) => call("upload_url", meta), file, kind, undefined, shrink);

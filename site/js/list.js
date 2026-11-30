@@ -1,12 +1,14 @@
 // 교사 첫 화면(보드 목록): 왼쪽 메뉴(최근 · 즐겨찾기 · 휴지통 · 폴더) + 오른쪽 카드 격자
 // 휴지통: 보드를 옮기면 학생은 못 들어와요. 30일이 지나면 목록을 열 때 영구 삭제해요.
-import { h, put, fill, icon, modal, confirmBox, errorBox, timeAgo, toast, LAYOUTS } from "./common.js";
+import { ask, openModal, errorBox, emptyBox, loadingBox } from "/shared/dialog.js";
+import { local } from "/shared/local.js";
+import { h, put, fill, icon, timeAgo, toast, userMsg, dlgClass, SLUG, LAYOUTS } from "./common.js";
 import { openBoardDialog } from "./dialogs.js";
 
 const TRASH_DAYS = 30;
-const VIEW_KEY = "moaboard:view";
-const loadView = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || "null") || { kind: "recent" }; } catch { return { kind: "recent" }; } };
-const saveView = (v) => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* 저장 불가면 이번만 */ } };
+const store = local(SLUG);   // 이 기기에만: 마지막으로 본 모음(최근·즐겨찾기·휴지통·폴더)
+const loadView = () => { const v = store.get("view"); return v && typeof v.kind === "string" ? v : { kind: "recent" }; };
+const saveView = (v) => store.set("view", v);
 
 export async function mountList({ root, api, bar, openNew = false, onOpen, userName = "" }) {
   let boards = [], folders = [], view = loadView(), sort = "recent", query = "", menuEl = null;
@@ -36,7 +38,7 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
     menuEl.querySelector("button")?.focus();
   }
   const guard = (p, ok) => Promise.resolve(p).then(() => { if (ok) toast(ok); return true; },
-    (e) => { console.error(e); toast(e?.userMessage || "저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."); return false; });
+    (e) => { console.error(e); toast(userMsg(e, "저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")); return false; });
 
   // ---- 데이터 ----
   const active = () => boards.filter((b) => !b.deleted_at);
@@ -53,8 +55,7 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
     : view.kind === "folder" ? (folders.find((f) => f.id === view.id)?.name || "폴더") : "최근";
 
   async function load() {
-    main.replaceChildren(h("div", { class: "mb-boards", "aria-busy": "true" }, [1, 2, 3, 4].map(() => h("div", { class: "mb-bcard mb-bcard--sk", "aria-hidden": "true" },
-      h("div", { class: "ss-skeleton mb-bcard__thumb" }), h("div", { class: "ss-skeleton mb-sk" })))));
+    main.replaceChildren(loadingBox("보드 목록을 불러오는 중이에요"));
     try { [boards, folders] = await Promise.all([api.listBoards(), api.listFolders()]); }
     catch (e) { console.error(e); main.replaceChildren(errorBox("보드 목록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.", load)); return; }
     // 휴지통에서 30일 지난 보드는 영구 삭제
@@ -79,11 +80,11 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
         h("button", { class: "mb-iconbtn", type: "button", "aria-label": `${f.name} 폴더 메뉴`, onclick: (e) => { e.stopPropagation(); popMenu(e.currentTarget, [
           ["이름 바꾸기", () => nameDialog({ title: "폴더 이름 바꾸기", value: f.name, ok: "바꾸기", onOk: async (t) => { if (await guard(api.renameFolder(f.id, t))) { f.name = t; draw(); } } })],
           ["폴더 지우기", async () => {
-            const ok = await confirmBox({ title: "폴더를 지울까요?", text: `'${f.name}' 폴더만 지워져요. 안에 있던 보드는 지우지 않고 '최근'에 그대로 있어요.` });
+            const ok = await ask({ title: "폴더를 지울까요?", text: `'${f.name}' 폴더만 지워져요. 안에 있던 보드는 지우지 않고 '최근'에 그대로 있어요.`, ok: "지우기", danger: true });
             if (ok && await guard(api.deleteFolder(f.id), "폴더를 지웠어요")) { folders = folders.filter((x) => x.id !== f.id); boards.forEach((b) => { if (b.folder_id === f.id) b.folder_id = null; }); if (view.id === f.id) go({ kind: "recent" }); else draw(); }
           }, true]]); } }, icon("more")))),
       h("div", { class: "mb-nav__item mb-nav__add" }, h("button", { class: "mb-nav__go", type: "button", onclick: () => nameDialog({ title: "새 폴더", value: "", ok: "만들기",
-        onOk: async (t) => { try { const f = await api.createFolder(t); folders.push(f); go({ kind: "folder", id: f.id }); } catch (e) { toast(e?.userMessage || "폴더를 만들지 못했어요. 다시 해 주세요."); } } }) },
+        onOk: async (t) => { try { const f = await api.createFolder(t); folders.push(f); go({ kind: "folder", id: f.id }); } catch (e) { toast(userMsg(e, "폴더를 만들지 못했어요. 다시 해 주세요.")); } } }) },
         icon("plus"), h("span", { text: "새 폴더" }))));
   }
 
@@ -97,8 +98,7 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
       sortBox);
     let body;
     if (!boards.length) {
-      body = h("div", { class: "ss-empty mb-empty" }, h("b", { text: "아직 만든 보드가 없어요" }),
-        h("span", { text: "새 보드를 만들고 학생 초대로 학생을 들여보내 보세요." }),
+      body = h("div", { class: "mb-empty" }, emptyBox("아직 만든 보드가 없어요", "새 보드를 만들고 학생 초대로 학생을 들여보내 보세요."),
         h("button", { class: "ss-btn ss-btn--main", type: "button", onclick: () => create() }, icon("plus"), " 새 보드 만들기"));
     } else {
       const canNew = !trash && view.kind !== "fav" && !query;
@@ -140,13 +140,13 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
       h("div", { class: "mb-bcard__acts" },
         h("button", { class: "ss-btn ss-btn--sm", type: "button", onclick: async () => { if (await guard(api.restoreBoard(b.id), "되살렸어요")) { b.deleted_at = null; draw(); } } }, icon("undo"), " 되살리기"),
         h("button", { class: "ss-btn ss-btn--sm ss-btn--danger", type: "button", text: "영구 삭제", onclick: async () => {
-          const ok = await confirmBox({ title: "영구 삭제할까요?", text: `'${b.title}' 보드와 글·댓글·사진·파일이 모두 지워져요. 되돌릴 수 없어요.` });
+          const ok = await ask({ title: "영구 삭제할까요?", text: `'${b.title}' 보드와 글·댓글·사진·파일이 모두 지워져요. 되돌릴 수 없어요.`, ok: "영구 삭제", danger: true });
           if (ok && await guard(api.deleteBoard(b.id), "영구 삭제했어요")) { boards = boards.filter((x) => x.id !== b.id); draw(); }
         } })));
   }
   async function emptyTrash() {
     const list = trashed();
-    const ok = await confirmBox({ title: "휴지통을 비울까요?", text: `보드 ${list.length}개와 그 안의 글·사진·파일이 모두 지워져요. 되돌릴 수 없어요.` });
+    const ok = await ask({ title: "휴지통을 비울까요?", text: `보드 ${list.length}개와 그 안의 글·사진·파일이 모두 지워져요. 되돌릴 수 없어요.`, ok: "비우기", danger: true });
     if (!ok) return;
     for (const b of list) if (await guard(api.deleteBoard(b.id))) boards = boards.filter((x) => x.id !== b.id);
     toast("휴지통을 비웠어요"); draw();
@@ -154,33 +154,32 @@ export async function mountList({ root, api, bar, openNew = false, onOpen, userN
   async function toggleFav(b) { const v = !b.favorite; if (await guard(api.setBoardMeta(b.id, { favorite: v }))) { b.favorite = v; draw(); } }
 
   function moveDialog(b) {
-    const m = modal({ title: "폴더로 옮기기", cls: "mb-dlg" });
     const sel = h("select", { class: "ss-select", id: "mb-mv-folder" }, h("option", { value: "", text: "폴더 없음" }), folders.map((f) => h("option", { value: f.id, text: f.name })));
     sel.value = b.folder_id || "";
-    put(m.body, !folders.length && h("p", { class: "mb-hint", text: "아직 폴더가 없어요. 왼쪽 메뉴의 '새 폴더'로 먼저 만들어 주세요." }),
-      h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-folder", text: "폴더" }), sel));
-    m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }),
-      h("button", { class: "ss-btn ss-btn--main", type: "button", text: "옮기기", onclick: async () => {
-        const id = sel.value || null;
-        if (await guard(api.setBoardMeta(b.id, { folder_id: id }), "옮겼어요")) { b.folder_id = id; m.close(); draw(); }
-      } }));
-    m.focus();
+    const m = dlgClass(openModal({ title: "폴더로 옮기기",
+      body: [!folders.length && h("p", { class: "mb-hint", text: "아직 폴더가 없어요. 왼쪽 메뉴의 '새 폴더'로 먼저 만들어 주세요." }),
+        h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-folder", text: "폴더" }), sel)],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }),
+        h("button", { class: "ss-btn ss-btn--main", type: "button", text: "옮기기", onclick: async () => {
+          const id = sel.value || null;
+          if (await guard(api.setBoardMeta(b.id, { folder_id: id }), "옮겼어요")) { b.folder_id = id; m.close(); draw(); }
+        } })] }), "mb-dlg");
+    sel.focus();
   }
   function nameDialog({ title, value, ok, onOk }) {
-    const m = modal({ title, cls: "mb-dlg" });
     const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
-    const input = h("input", { class: "ss-input", id: "mb-folder-name", maxlength: 30, value, "data-autofocus": true });
+    const input = h("input", { class: "ss-input", id: "mb-folder-name", maxlength: 30, value });
     const go2 = async () => { const t = input.value.trim(); if (!t) { err.textContent = "이름을 적어 주세요."; err.hidden = false; return; } m.close(); await onOk(t); };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go2(); });
-    m.body.append(err, h("label", { class: "ss-label", for: "mb-folder-name", text: "이름" }), input);
-    m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), h("button", { class: "ss-btn ss-btn--main", type: "button", text: ok, onclick: go2 }));
-    m.focus(); input.select();
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go2(); } });   // preventDefault: 닫힌 뒤 포커스가 돌아간 버튼이 Enter 로 다시 눌리지 않게
+    const m = dlgClass(openModal({ title, body: [err, h("label", { class: "ss-label", for: "mb-folder-name", text: "이름" }), input],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), h("button", { class: "ss-btn ss-btn--main", type: "button", text: ok, onclick: go2 })] }), "mb-dlg");
+    input.focus(); input.select();
   }
 
   function create() {
     openBoardDialog({ onSave: async (v) => {
       try { const b = await api.createBoard({ ...v, folder_id: view.kind === "folder" ? view.id : null }); onOpen(b.id, b.title); }
-      catch (e) { console.error(e); return e?.userMessage || "만들지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."; }
+      catch (e) { console.error(e); return userMsg(e, "만들지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."); }
     } });
   }
 

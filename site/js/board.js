@@ -1,5 +1,6 @@
 // 보드 화면(교사·학생 공통). 교사: 모든 글 + 확인·옮기기·칸 관리 / 학생: 보이는 글 + 내 글, 한 번에 칸 하나
-import { h, put, fill, icon, iconBtn, modal, confirmBox, toast, timeAgo, errorBox, LIMITS, videoEl } from "./common.js";
+import { ask, openModal, errorBox, emptyBox, loadingBox } from "/shared/dialog.js";
+import { h, put, fill, icon, iconBtn, toast, timeAgo, LIMITS, videoEl, userMsg, dlgClass } from "./common.js";
 import { openCompose, openPostDetail, openBoardDialog, fileChip, reactionBar } from "./dialogs.js";
 import { openSlideshow } from "./slideshow.js";
 import { bgPreset, cardColor } from "./board-style.js";
@@ -17,22 +18,21 @@ import { bgPreset, cardColor } from "./board-style.js";
 export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInvite, onDeleted, onTitle }) {
   const teacher = role === "teacher";
   /** 저장이 안 되면 알림으로 알려요(서버가 준 문구가 있으면 그대로). 됐으면 true */
-  const guard = (p) => Promise.resolve(p).then(() => true, (e) => { console.error(e); toast(e?.userMessage || "저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."); return false; });
+  const guard = (p) => Promise.resolve(p).then(() => true, (e) => { console.error(e); toast(userMsg(e, "저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")); return false; });
   let data = null, query = "", onlyPending = false, stuSection = null, dragging = null, dirty = false;
 
   // 불러오는 중
-  root.replaceChildren(h("div", { class: "mb-loading", "aria-busy": "true", "aria-label": "보드를 불러오는 중" },
-    h("div", { class: "ss-skeleton mb-sk mb-sk--title" }), h("div", { class: "mb-sk-row" }, [1, 2, 3].map(() => h("div", { class: "ss-skeleton mb-sk mb-sk--card" })))));
+  root.replaceChildren(loadingBox("보드를 불러오는 중이에요"));
 
   /** quiet: 실시간·주기 다시 읽기. 잠깐 끊겨도 보던 화면을 그대로 둬요 */
   async function load(quiet = false) {
     let next;
     try { next = await api.getBoard(boardId); }
-    catch (e) { if (quiet && data) return false; console.error(e); root.replaceChildren(errorBox(e?.userMessage || "보드를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.", () => location.reload())); return false; }
+    catch (e) { if (quiet && data) return false; console.error(e); root.replaceChildren(errorBox(userMsg(e, "보드를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요."), () => location.reload())); return false; }
     data = next;
     if (!data) {
-      root.replaceChildren(h("div", { class: "ss-empty mb-empty" }, h("b", { text: "보드를 찾지 못했어요" }),
-        h("span", { text: teacher ? "지워졌거나 주소가 바뀌었어요. 보드 목록에서 다시 골라 주세요." : "선생님께 확인해 주세요." }),
+      fill(root, h("div", { class: "mb-empty" }, emptyBox("보드를 찾지 못했어요",
+        teacher ? "지워졌거나 주소가 바뀌었어요. 보드 목록에서 다시 골라 주세요." : "선생님께 확인해 주세요."),
         teacher && h("a", { class: "ss-btn", href: "./", text: "보드 목록" })));
       return false;
     }
@@ -73,7 +73,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
           await api.updateBoard(boardId, v);
           data.board = { ...data.board, ...v, bg_image: v.bg_image_path ? (picked?.bg_image ?? data.board.bg_image) : null };
           toast("저장했어요");
-        } catch (e) { return e?.userMessage || "저장하지 못했어요. 다시 시도해 주세요."; } },
+        } catch (e) { return userMsg(e, "저장하지 못했어요. 다시 시도해 주세요."); } },
       onDelete: async () => { if (await guard(api.trashBoard(boardId))) { toast("휴지통으로 옮겼어요"); onDeleted?.(); } } });
   /** 동그란 색 아이콘 버튼(이름은 마우스를 올리면·화면 읽기 프로그램으로) */
   const tool = (name, label, tone, onclick, extra = {}) => h(extra.href ? "a" : "button",
@@ -166,7 +166,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
         const t = input.value.trim(); if (!t) return;
         send.disabled = true;
         try { await api.addComment(p.id, t, { asTeacher: teacher, author: me.name }); drafts.delete(p.id); input.value = ""; }
-        catch (err) { toast(err?.userMessage || "댓글을 쓰지 못했어요. 다시 해 주세요."); }
+        catch (err) { toast(userMsg(err, "댓글을 쓰지 못했어요. 다시 해 주세요.")); }
         send.disabled = false;
       } }, input, send));
   }
@@ -175,7 +175,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
     openPostDetail({ get: () => data.posts.find((x) => x.id === id), board: data.board, student: !teacher, showName,
       subscribe: (fn) => { afterLoad.add(fn); return () => afterLoad.delete(fn); },
       actions: {
-        addComment: async (t) => { try { await api.addComment(id, t, { asTeacher: teacher, author: me.name }); } catch (e) { return e?.userMessage || "댓글을 쓰지 못했어요. 다시 해 주세요."; } },
+        addComment: async (t) => { try { await api.addComment(id, t, { asTeacher: teacher, author: me.name }); } catch (e) { return userMsg(e, "댓글을 쓰지 못했어요. 다시 해 주세요."); } },
         deleteComment: (cid) => guard(api.deleteComment(id, cid)),
         canDelete: (c) => teacher || c.mine,
       } });
@@ -197,24 +197,24 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
     menuEl.querySelector("button")?.focus();
   }
   async function removePost(p) {
-    const ok = await confirmBox({ title: "글을 지울까요?", text: "글과 댓글, 붙인 사진·파일이 함께 지워져요." });
+    const ok = await ask({ title: "글을 지울까요?", text: "글과 댓글, 붙인 사진·파일이 함께 지워져요.", ok: "지우기", danger: true });
     if (!ok) return;
     if (await guard(api.deletePost(p.id))) toast("글을 지웠어요");
   }
   function moveDialog(p) {
-    const m = modal({ title: "다른 칸으로 옮기기", cls: "mb-dlg" });
     const sel = h("select", { class: "ss-select", id: "mb-mv-sec" }, sections().map((s) => h("option", { value: s.id, text: s.title })));
     sel.value = p.section_id || sections()[0].id;
     const where = h("select", { class: "ss-select", id: "mb-mv-pos" }, h("option", { value: "end", text: "맨 아래" }), h("option", { value: "start", text: "맨 위" }));
-    m.body.append(h("p", { class: "mb-hint", text: "마우스로 글을 끌어서 옮길 수도 있어요." }),
-      h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-sec", text: "칸" }), sel),
-      h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-pos", text: "자리" }), where));
-    m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }),
-      h("button", { class: "ss-btn ss-btn--main", type: "button", text: "옮기기", onclick: async () => {
-        const first = inSection(sel.value).find((x) => x.id !== p.id);
-        await guard(api.movePost(p.id, sel.value, where.value === "start" ? first?.id : null)); m.close();
-      } }));
-    m.focus();
+    const m = dlgClass(openModal({ title: "다른 칸으로 옮기기",
+      body: [h("p", { class: "mb-hint", text: "마우스로 글을 끌어서 옮길 수도 있어요." }),
+        h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-sec", text: "칸" }), sel),
+        h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-mv-pos", text: "자리" }), where)],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }),
+        h("button", { class: "ss-btn ss-btn--main", type: "button", text: "옮기기", onclick: async () => {
+          const first = inSection(sel.value).find((x) => x.id !== p.id);
+          await guard(api.movePost(p.id, sel.value, where.value === "start" ? first?.id : null)); m.close();
+        } })] }), "mb-dlg");
+    sel.focus();
   }
 
   // ---- 글쓰기 ----
@@ -227,7 +227,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
         try {
           if (post) await api.updatePost(post.id, v);
           else await api.createPost(boardId, v, { asTeacher: teacher, needsApproval: b.needs_approval, author: me.name });
-        } catch (e) { return e?.userMessage || "붙이지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."; }
+        } catch (e) { return userMsg(e, "붙이지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."); }
         if (!post) toast(!teacher && b.needs_approval ? "붙였어요. 선생님이 확인하면 보여요" : "붙였어요");
         if (!teacher && v.section_id) stuSection = v.section_id;
       } });
@@ -275,25 +275,24 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
       item(across ? "오른쪽으로" : "아래로", () => guard(api.moveSection(s.id, 1)), false, i === list.length - 1),
       item("칸 지우기", async () => {
         const n = data.posts.filter((p) => p.section_id === s.id).length;
-        const ok = await confirmBox({ title: "칸을 지울까요?", text: n ? `'${s.title}' 칸의 글 ${n}개는 지우지 않고 '칸 없음'으로 옮겨요.` : `'${s.title}' 칸을 지워요.` });
+        const ok = await ask({ title: "칸을 지울까요?", text: n ? `'${s.title}' 칸의 글 ${n}개는 지우지 않고 '칸 없음'으로 옮겨요.` : `'${s.title}' 칸을 지워요.`, ok: "지우기", danger: true });
         if (ok) guard(api.deleteSection(s.id));
       }, true));
     anchor.after(menuEl);
     menuEl.querySelector("button")?.focus();
   }
   function nameDialog({ title, value = "", ok, onOk }) {
-    const m = modal({ title, cls: "mb-dlg" });
     const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
-    const input = h("input", { class: "ss-input", id: "mb-sec-name", maxlength: LIMITS.section, value, "data-autofocus": true });
+    const input = h("input", { class: "ss-input", id: "mb-sec-name", maxlength: LIMITS.section, value });
     const go = async () => {
       const t = input.value.trim();
       if (!t) { err.textContent = "칸 이름을 적어 주세요."; err.hidden = false; return; }
       await onOk(t); m.close();
     };
-    input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-    m.body.append(err, h("label", { class: "ss-label", for: "mb-sec-name", text: "칸 이름" }), input);
-    m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), h("button", { class: "ss-btn ss-btn--main", type: "button", text: ok, onclick: go }));
-    m.focus(); input.select();
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+    const m = dlgClass(openModal({ title, body: [err, h("label", { class: "ss-label", for: "mb-sec-name", text: "칸 이름" }), input],
+      foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), h("button", { class: "ss-btn ss-btn--main", type: "button", text: ok, onclick: go })] }), "mb-dlg");
+    input.focus(); input.select();
   }
   const addSectionBtn = () => teacher && sections().length < LIMITS.sections && h("button", { class: "mb-addsec", type: "button",
     onclick: () => nameDialog({ title: "칸 추가", value: `칸 ${sections().length + 1}`, ok: "추가", onOk: (t) => guard(api.addSection(boardId, t)) }) }, icon("plus"), h("span", { text: "칸 추가" }));
@@ -357,9 +356,8 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
     let content;
 
     if (!data.posts.some((p) => teacher || p.status === "visible" || p.mine) && !secs.length) {
-      content = h("div", { class: "ss-empty mb-empty" },
-        h("b", { text: "아직 글이 없어요" }),
-        h("span", { text: teacher ? "학생 초대로 학생을 들여보내거나, 먼저 글을 하나 붙여 보세요." : b.allow_post ? "아래 '글 쓰기'를 눌러 첫 글을 붙여 보세요." : "선생님이 글을 붙이면 여기에 보여요." }));
+      content = h("div", { class: "mb-empty" }, emptyBox("아직 글이 없어요",
+        teacher ? "학생 초대로 학생을 들여보내거나, 먼저 글을 하나 붙여 보세요." : b.allow_post ? "아래 '글 쓰기'를 눌러 첫 글을 붙여 보세요." : "선생님이 글을 붙이면 여기에 보여요."));
     } else if (!teacher) {
       // 학생: 한 번에 칸 하나(칸이 있으면 위쪽 알약으로 고르기), 큰 카드 한 줄
       const opts = [...(orphan.length ? [{ id: null, title: "칸 없음" }] : []), ...secs];
