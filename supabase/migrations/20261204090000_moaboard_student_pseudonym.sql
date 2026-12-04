@@ -2,7 +2,7 @@
 -- 학생 글·댓글은 학생 id(student_id)로만 기록하고 글쓴이 이름(author_name)은 비워 둔다. 실명은 서버에 두지 않는다.
 -- 보여 줄 때: 학생 화면은 번호·별명("7번 · 파란고래", 자기 글 "★ 나"), 교사 화면은 교사 컴퓨터의 실명 표(nameOf).
 -- "더하기만": 지금 사이트(학생 이름을 넣는 예전 학생 함수)도 그대로 동작한다. 학생 글에 이름을 못 넣게 막는 것은
--- 포털 가명 방식을 main 에 합칠 때 supabase/pending/moaboard_author_student_null.sql 로 한다.
+-- 포털 가명 방식을 main 에 합친 뒤 20261205090000_moaboard_author_student_null.sql 로 했다.
 
 alter table public.moaboard_posts alter column author_name drop not null;
 alter table public.moaboard_posts drop constraint if exists moaboard_posts_author_name_check;
