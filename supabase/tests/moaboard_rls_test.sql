@@ -152,12 +152,20 @@ do $$ begin
 exception when others then insert into r(name,pass) values ('로그인 안 함: 글 못 읽음', true); end $$;
 
 reset role;
+-- 학생 가명 방식: 학생 글·댓글은 이름 없이(학생 id 로만) 저장된다(학생 함수가 서버 키로 넣는 것과 같게)
+insert into moaboard_posts (id, board_id, student_id, by_teacher, author_name, body) values
+  ('d0000000-0000-4000-8000-0000000000aa','b0000000-0000-4000-8000-00000000000a','aaaaaaaa-0000-4000-8000-000000000001', false, null, '이름 없는 학생 글');
+insert into moaboard_comments (post_id, student_id, by_teacher, author_name, body) values ('d0000000-0000-4000-8000-0000000000aa','aaaaaaaa-0000-4000-8000-000000000001', false, null, '이름 없는 댓글');
+insert into r(name,pass) select '가명: 학생 글·댓글 이름 없이 저장', (select author_name is null from moaboard_posts where id='d0000000-0000-4000-8000-0000000000aa') and exists(select 1 from moaboard_comments where post_id='d0000000-0000-4000-8000-0000000000aa' and author_name is null);
+do $$ begin insert into moaboard_posts (board_id, by_teacher, author_name, body) values ('b0000000-0000-4000-8000-00000000000a', true, '   ', '빈 이름');
+  insert into r(name,pass) values ('가명: 빈 글자 이름 거부', false);
+exception when check_violation then insert into r(name,pass) values ('가명: 빈 글자 이름 거부', true); end $$;
 -- 명단에서 학생을 지우면 글은 남고(올린 사람 칸 비움) 파일 경로 확인이 막지 않는다
 delete from students where id='aaaaaaaa-0000-4000-8000-000000000001';
 insert into r(name,pass) select '학생 삭제: 글과 파일 경로는 남음', (select student_id is null and video_path is not null from moaboard_posts where id='d0000000-0000-4000-8000-00000000000a');
 -- 칸을 지우면 글은 남고 '칸 없음'으로
 delete from moaboard_sections where id='c0000000-0000-4000-8000-00000000000a';
-insert into r(name,pass) select '칸 지우기: 글은 남고 칸 없음', (select count(*) from moaboard_posts where board_id='b0000000-0000-4000-8000-00000000000a' and section_id is null)=2;
+insert into r(name,pass) select '칸 지우기: 글은 남고 칸 없음', (select count(*) from moaboard_posts where board_id='b0000000-0000-4000-8000-00000000000a' and section_id is null)=3;
 -- 보드를 지우면 글·댓글·반응도 함께
 delete from moaboard_boards where id='b0000000-0000-4000-8000-00000000000a';
 insert into r(name,pass) select '보드 지우기: 글·댓글·반응도 지워짐', (select count(*) from moaboard_posts where board_id='b0000000-0000-4000-8000-00000000000a')=0 and (select count(*) from moaboard_comments)=0 and (select count(*) from moaboard_reactions)=0;

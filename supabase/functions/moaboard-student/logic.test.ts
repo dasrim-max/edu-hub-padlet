@@ -56,23 +56,24 @@ test("새 경로(공통 파일 모듈): 이 학생·이 보드·이 교사 것�
 
 const board = (o: Partial<Board> = {}): Board => ({ id: B, title: "보드", description: "", layout: "column", needs_approval: true, allow_post: true,
   allow_comments: true, allow_like: true, allow_emoji: false, allow_files: true, show_names: false, updated_at: "2026-11-21T00:00:00Z", ...o });
-const row = (o: Partial<PostRow>): PostRow => ({ id: "p", board_id: B, section_id: null, position: 0, student_id: YOU, by_teacher: false, author_name: "친구",
+const row = (o: Partial<PostRow>): PostRow => ({ id: "p", board_id: B, section_id: null, position: 0, student_id: YOU, by_teacher: false, student: { id: YOU, number: 8, nickname: "노란펭귄" },
   title: "", body: "글", image_path: null, file_path: null, file_name: null, file_size: null, status: "visible", created_at: "2026-11-21T00:00:00Z", ...o });
 
 test("학생에게 보낼 보드: 확인 전 글은 내 것만, 이름 숨기기, 꺼진 반응 빼기", () => {
   const rows = [
     row({ id: "a", status: "pending" }),                                  // 친구의 확인 전 글: 안 보임
-    row({ id: "b", status: "pending", student_id: ME, author_name: "나학생" }), // 내 확인 전 글: 보임
+    row({ id: "b", status: "pending", student_id: ME, student: { id: ME, number: 7, nickname: "파란고래" } }), // 내 확인 전 글: 보임
     row({ id: "c", moaboard_reactions: [{ actor_id: ME, kind: "like" }, { actor_id: YOU, kind: "👍" }],
-      moaboard_comments: [{ id: "x", student_id: YOU, by_teacher: false, author_name: "친구", body: "댓글", created_at: "2026-11-21T00:00:01Z" }] }),
-    row({ id: "d", by_teacher: true, student_id: null, author_name: "선생님" }),
+      moaboard_comments: [{ id: "x", student_id: YOU, by_teacher: false, student: { id: YOU, number: 8, nickname: "노란펭귄" }, body: "댓글", created_at: "2026-11-21T00:00:01Z" }] }),
+    row({ id: "d", by_teacher: true, student_id: null, student: null }),
   ];
   const out = shapeBoard(board(), [{ id: "s2", title: "둘", position: 1 }, { id: "s1", title: "하나", position: 0 }], rows, ME, new Map());
   assert.deepEqual(out.posts.map((p) => p.id), ["b", "c", "d"]);
   const [b, c, d] = out.posts;
-  assert.equal(b.author, "나학생"); assert.equal(b.mine, true);
-  assert.equal(c.author, "", "친구 이름 숨김"); assert.equal(c.comments[0].author, "");
-  assert.equal(d.author, "선생님");
+  assert.deepEqual(b.student, { id: ME, number: 7, nickname: "파란고래" }); assert.equal(b.mine, true);
+  assert.equal(c.student, null, "친구 이름 숨김"); assert.equal(c.comments[0].student, null); assert.equal(c.author, "");
+  assert.equal(d.author, "선생님"); assert.equal(d.student, null);
+  assert.ok(!JSON.stringify(out).includes("author_name"), "author_name(실명 칸)은 보내지 않아요");
   assert.equal(c.likes, 1); assert.equal(c.liked, true);
   assert.deepEqual(c.emojis, {}, "이모지 반응이 꺼진 보드");
   assert.deepEqual(out.sections.map((s) => s.id), ["s1", "s2"]);
@@ -93,5 +94,5 @@ test("보드 꾸미기: 무늬·카드 색 이름과 배경 사진 주소를 보
 test("담벼락이면 칸을 보내지 않고, 이름 보이기면 친구 이름이 보인다", () => {
   const out = shapeBoard(board({ layout: "wall", show_names: true }), [{ id: "s1", title: "하나", position: 0 }], [row({ id: "c" })], ME, new Map());
   assert.equal(out.sections.length, 0);
-  assert.equal(out.posts[0].author, "친구");
+  assert.deepEqual(out.posts[0].student, { id: YOU, number: 8, nickname: "노란펭귄" }, "친구 이름 보이기면 번호·별명");
 });

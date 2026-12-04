@@ -1,6 +1,6 @@
 // 보드 화면(교사·학생 공통). 교사: 모든 글 + 확인·옮기기·칸 관리 / 학생: 보이는 글 + 내 글, 한 번에 칸 하나
 import { ask, openModal, errorBox, emptyBox, loadingBox } from "/shared/dialog.js";
-import { h, put, fill, icon, iconBtn, toast, timeAgo, LIMITS, videoEl, userMsg, dlgClass } from "./common.js";
+import { h, put, fill, icon, iconBtn, toast, timeAgo, LIMITS, videoEl, userMsg, dlgClass, labelFor } from "./common.js";
 import { openCompose, openPostDetail, openBoardDialog, fileChip, reactionBar } from "./dialogs.js";
 import { openSlideshow } from "./slideshow.js";
 import { bgPreset, cardColor } from "./board-style.js";
@@ -10,12 +10,13 @@ import { bgPreset, cardColor } from "./board-style.js";
  * @param o.api       저장소(api-demo.js 와 같은 함수들)
  * @param o.boardId
  * @param o.role      "teacher" | "student"
- * @param o.me        학생이면 { name }
+ * @param o.me        학생이면 initStudent 의 me({ id, number, nickname, label, call })
+ * @param o.nameOf    교사 화면의 학생 이름(쌤허브 /shared/roster.js nameOf: 이 컴퓨터의 실명 표, 없으면 "7번 · 파란고래")
  * @param o.bar       교사 앱 메뉴(addAction(label, fn))
  * @param o.onInvite  학생 초대 창 열기(board)
  * @param o.onDeleted 보드를 지운 뒤
  */
-export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInvite, onDeleted, onTitle }) {
+export async function mountBoard({ root, api, boardId, role, me = {}, nameOf = null, bar, onInvite, onDeleted, onTitle }) {
   const teacher = role === "teacher";
   /** 저장이 안 되면 알림으로 알려요(서버가 준 문구가 있으면 그대로). 됐으면 true */
   const guard = (p) => Promise.resolve(p).then(() => true, (e) => { console.error(e); toast(userMsg(e, "저장하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.")); return false; });
@@ -84,20 +85,23 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
   const fab = h("div", { class: "mb-fab" });
   root.replaceChildren(head, stage, fab);
 
-  // ---- 보이는 이름 ----
+  // ---- 보이는 이름(학생 실명은 서버에 없어요: 학생은 id·번호·별명으로만) ----
+  //   교사 화면: nameOf(student) → 이 컴퓨터의 실명 표에 있으면 실명, 없으면 "7번 · 파란고래"
+  //   학생 화면: 내 글 "★ 나", 친구 글 "7번 · 파란고래"(친구 이름 숨기기면 서버가 student 를 빼고 보내요)
   function showName(x) {
     if (x.by_teacher) return "선생님";
-    if (teacher) return x.author;
-    if (x.mine) return "나";
-    return data.board.show_names ? x.author : "";
+    if (teacher) return x.student ? (nameOf ? nameOf(x.student) : labelFor(x.student, null)) : (x.author || "학생");
+    if (x.mine) return "★ 나";
+    return x.student ? labelFor(x.student, me) : "";
   }
+  if (teacher) addEventListener("ss:roster", () => data && draw());   // 학생 명단 화면에서 실명 표를 바꾸면 다시 그려요
   const canEdit = (p) => teacher || (p.mine && !p.by_teacher);
   const sections = () => data.board.layout === "wall" ? [] : data.sections;
   const matches = (p) => {
     if (!teacher && p.status !== "visible" && !p.mine) return false;   // 학생: 확인 전 글은 내 글만(개발 시: 서버가 빼고 보내요)
     if (onlyPending && p.status !== "pending") return false;
     if (!query) return true;
-    const t = `${p.title} ${p.body} ${p.author} ${p.file?.name || ""}`.toLowerCase();
+    const t = `${p.title} ${p.body} ${showName(p)} ${p.file?.name || ""}`.toLowerCase();
     return t.includes(query);
   };
   /** 화면 순서: 칸 순서 → 칸 안 순서. 담벼락은 쓴 순서 */
@@ -165,7 +169,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
         e.preventDefault(); e.stopPropagation();
         const t = input.value.trim(); if (!t) return;
         send.disabled = true;
-        try { await api.addComment(p.id, t, { asTeacher: teacher, author: me.name }); drafts.delete(p.id); input.value = ""; }
+        try { await api.addComment(p.id, t, { asTeacher: teacher }); drafts.delete(p.id); input.value = ""; }
         catch (err) { toast(userMsg(err, "댓글을 쓰지 못했어요. 다시 해 주세요.")); }
         send.disabled = false;
       } }, input, send));
@@ -175,7 +179,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
     openPostDetail({ get: () => data.posts.find((x) => x.id === id), board: data.board, student: !teacher, showName,
       subscribe: (fn) => { afterLoad.add(fn); return () => afterLoad.delete(fn); },
       actions: {
-        addComment: async (t) => { try { await api.addComment(id, t, { asTeacher: teacher, author: me.name }); } catch (e) { return userMsg(e, "댓글을 쓰지 못했어요. 다시 해 주세요."); } },
+        addComment: async (t) => { try { await api.addComment(id, t, { asTeacher: teacher }); } catch (e) { return userMsg(e, "댓글을 쓰지 못했어요. 다시 해 주세요."); } },
         deleteComment: (cid) => guard(api.deleteComment(id, cid)),
         canDelete: (c) => teacher || c.mine,
       } });
@@ -226,7 +230,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
         if (!teacher && !b.allow_post) return "지금은 글을 쓸 수 없어요.";
         try {
           if (post) await api.updatePost(post.id, v);
-          else await api.createPost(boardId, v, { asTeacher: teacher, needsApproval: b.needs_approval, author: me.name });
+          else await api.createPost(boardId, v, { asTeacher: teacher, needsApproval: b.needs_approval });
         } catch (e) { return userMsg(e, "붙이지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요."); }
         if (!post) toast(!teacher && b.needs_approval ? "붙였어요. 선생님이 확인하면 보여요" : "붙였어요");
         if (!teacher && v.section_id) stuSection = v.section_id;
@@ -338,7 +342,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, bar, onInv
       h("div", { class: "mb-head__text" },
         h("h1", { class: "mb-title", text: b.title }),
         b.description && h("p", { class: "mb-desc", text: b.description }),
-        h("p", { class: "mb-meta" }, teacher ? `글 ${all.filter((p) => p.status === "visible").length}개` : `${me.name || ""} 학생으로 들어왔어요`,
+        h("p", { class: "mb-meta" }, teacher ? `글 ${all.filter((p) => p.status === "visible").length}개` : `${me.label || me.name || ""} 학생으로 들어왔어요`,
           !teacher && !b.allow_post && " · 지금은 보기만 할 수 있어요")));
 
     const canWrite = teacher || b.allow_post;

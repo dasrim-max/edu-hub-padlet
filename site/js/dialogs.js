@@ -173,7 +173,13 @@ export function openBoardDialog({ board = null, onSave, onDelete, upload = null,
  */
 export function openCompose({ post = null, sections = [], sectionId = null, allowFiles = true, student = false, notice = "", upload, onSubmit }) {
   const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
-  const say = (t) => { err.textContent = t; err.hidden = !t; };
+  // 안내(예: "선생님이 확인하면 친구들에게 보여요")는 성공 안내처럼 보이지 않게, 오류가 있으면 감추고 오류를 맨 위에 보여 줘요
+  const noticeEl = notice ? h("div", { class: "ss-alert ss-alert--warn", text: notice }) : null;
+  const say = (t) => {
+    err.textContent = t; err.hidden = !t;
+    if (noticeEl) noticeEl.hidden = !!t;
+    if (t) err.scrollIntoView?.({ block: "nearest" });
+  };
   const title = h("input", { class: "ss-input" + (student ? " ss-input--lg" : ""), id: "mb-p-title", maxlength: LIMITS.title, placeholder: "제목 (없어도 돼요)", value: post?.title || "" });
   const body = h("textarea", { class: "ss-input mb-textarea" + (student ? " ss-input--lg" : ""), id: "mb-p-body", maxlength: LIMITS.body, rows: student ? 5 : 6, placeholder: "생각을 적어 주세요" });
   body.value = post?.body || "";
@@ -244,7 +250,7 @@ export function openCompose({ post = null, sections = [], sectionId = null, allo
   // 공통 팝업. 학생은 화면 전체를 덮는 한 장(큰 글자·큰 버튼)
   const m = openModal({ title: post ? "글 고치기" : "글 쓰기", large: student,
     body: [err,
-      notice && h("div", { class: "ss-alert ss-alert--warn", text: notice }),
+      noticeEl,
       sec && h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-sec", text: "칸" }), sec),
       h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-title", text: "제목" }), title),
       h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-body", text: "내용" }), body, count),

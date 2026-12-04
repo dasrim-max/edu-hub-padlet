@@ -31,7 +31,7 @@ if (app.role === "student") {
   const openBoard = (id) => mountBoard({ root, api: createStudentApi({ me, boardId: id }), role: "student", me, boardId: id, onTitle: setTitle });
   if (app.isEntry) {
     // 수업 흐름 "앱 전체"로 들어온 학생: 선생님 보드 중 하나를 골라요(하나뿐이면 바로 열려요)
-    await pickContent({ root, title: "보드를 골라요", text: `${me.name || ""} 학생으로 들어왔어요`,
+    await pickContent({ root, title: "보드를 골라요", text: `${me.label || me.name || ""} 학생으로 들어왔어요`,
       emptyTitle: "아직 보드가 없어요", emptyText: "선생님이 보드를 만들면 여기에 보여요.",
       load: async () => (await me.call("moaboard-student", { action: "boards", content_id: APP_ENTRY_ID })).boards
         .map((b) => ({ id: b.id, title: b.title })),
@@ -42,9 +42,13 @@ if (app.role === "student") {
 } else {
   const hub = app.hub;
   const api = createTeacherApi(hub);
+  // 학생 실명은 이 컴퓨터에만(쌤허브 학생 가명 방식): 실명 표를 읽어 두고 글쓴이를 nameOf 로 보여 줘요. 표가 없으면 "7번 · 파란고래"
+  const roster = await import("/shared/roster.js").catch(() => null);
+  await roster?.loadRoster(hub.user.id).catch(() => {});
+  const nameOf = roster?.nameOf ?? null;
   const c = q.get("c");
   if (isUuid(c) && c !== APP_ENTRY_ID) {
-    await mountBoard({ root, api, role: "teacher", boardId: c, bar: hub.topbar, onTitle: setTitle,
+    await mountBoard({ root, api, role: "teacher", boardId: c, nameOf, bar: hub.topbar, onTitle: setTitle,
       onInvite: (b) => hub.openInvite({ appSlug: SLUG, contentId: b.id, title: b.title }),
       onDeleted: () => location.replace("./") });
   } else {

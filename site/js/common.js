@@ -1,6 +1,10 @@
 // 모아보드 화면 공통 도구. 교사·학생이 입력한 글은 모두 textContent 로만 넣어요(h()의 text·자식 글자).
 import { h } from "/shared/ui.js";
+import * as hubUtil from "/shared/util.js";
 export { h };
+
+/** 학생 화면의 글쓴이(쌤허브 학생 가명 방식): 자기 글은 "★ 나", 친구는 "7번 · 파란고래". 공통 모듈 labelFor 를 써요(없는 예전 포털이면 비워 둠) */
+export const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUtil.labelFor(s, me) : "");
 /** append/replaceChildren 은 null·false 를 글자로 넣으므로, 빈 값을 걸러서 넣어요 */
 const only = (a) => a.flat().filter((x) => x != null && x !== false && x !== "");
 export const put = (el, ...kids) => el.append(...only(kids));
