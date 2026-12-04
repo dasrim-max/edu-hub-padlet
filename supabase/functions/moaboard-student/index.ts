@@ -39,7 +39,7 @@ async function removeAnyFiles(admin: any, paths: (string | null | undefined)[]):
 const SLUG = "moaboard";
 const BOARD_COLS = "id, teacher_id, title, description, layout, needs_approval, allow_post, allow_comments, allow_like, allow_emoji, allow_files, show_names, comments_inline, bg_preset, bg_image_path, card_color, updated_at";
 // 학생 글쓴이는 학생 id 로만 기록하고, 보여 줄 때 번호·별명을 붙여요(실명은 서버에 없음: 쌤허브 학생 가명 방식)
-const STUDENT = "student:students(id, number, nickname)";
+const STUDENT = "student:students(id, grade, class_no, number, nickname)";
 const POST_COLS = `id, board_id, section_id, position, student_id, by_teacher, title, body, image_path, file_path, file_name, file_size, video_path, video_name, video_size, status, created_at, ${STUDENT}, ` +
   `moaboard_comments(id, student_id, by_teacher, body, created_at, ${STUDENT}), moaboard_reactions(actor_id, kind)`;
 const ACTIONS = ["boards", "board", "post", "edit", "delete", "comment", "uncomment", "react", "upload_url"];
