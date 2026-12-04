@@ -4,6 +4,8 @@
 학급패들렛 v1.0(React, 2026-06)의 기능을 쌤허브 구조(바닐라 JS + 공통 모듈 + 쌤허브 디자인 v1.0)로 옮겨 다시 만들었습니다.
 
 - 앱 slug: `moaboard` · 사이트 경로: `/moaboard/` · DB 표: `moaboard_*` · 학생 함수: `moaboard-student` · 파일 저장소: `moaboard-files`(비공개)
+- 앱 버전: **v1.1** (`site/js/common.js` 의 `VERSION`, 앱 이름표에 보임) · **쌤허브 공통 규칙 기준 날짜: 2026-12-04** (쌤허브 v2.1 + 학생 가명 방식, 포털 `docs/변경-기록.md` 기준)
+- 학생 글쓴이: 학생 id 로만 기록(실명 없음). 학생 화면 `labelFor`("★ 나" / "7번 · 파란고래"), 교사 화면 `nameOf`(이 컴퓨터의 실명 표, `/shared/roster.js`)
 - 디자인: **애플 기본 스타일**(관리자 앱 등록 표의 스타일 번호를 비워 둠). 개성 있는 스타일은 나중에 정해서 스타일 번호만 넣으면 됩니다. 앱 CSS 는 `--as-*` 변수만 씁니다.
 
 ## 폴더
@@ -12,14 +14,14 @@
 site/                         사이트로 내보내는 폴더 (포털의 apps.external.json "site")
   index.html                  교사(보드 목록 · 보드) / 학생(?as=student&c=…)
   css/moaboard.css            앱 화면 CSS
-  js/main.js                  입구: initHub(교사) / initStudent(학생), 수업 흐름 "앱 전체"면 보드 고르기
+  js/main.js                  입구: initApp(교사·학생 판단), 수업 흐름 "앱 전체"면 보드 고르기(pickContent)
   js/api-teacher.js           교사: Supabase(RLS) 읽기·쓰기, 실시간 반영, 파일 올리기
-  js/api-student.js           학생: 서버 함수 moaboard-student 만 부름, 5초마다 다시 읽기
-  js/list.js · board.js · dialogs.js · slideshow.js · common.js   화면
+  js/api-student.js           학생: 서버 함수 moaboard-student 만 부름(me.call), 5초마다 다시 읽기
+  js/list.js · board.js · dialogs.js · slideshow.js · common.js   화면(팝업·확인 창·상태 상자는 /shared/dialog.js, 보기 방식 기억은 /shared/local.js)
 supabase/
   migrations/20261121090000_moaboard.sql    표·RLS·실시간·파일 저장소·앱 등록(꺼진 상태)
   functions/moaboard-student/               학생 함수(index.ts) + 순수 로직(logic.ts) + 시험(logic.test.ts)
-  tests/moaboard_rls_test.sql               RLS 시험 22건(트랜잭션 안에서 실행 후 롤백)
+  tests/moaboard_rls_test.sql               RLS 시험 40건(트랜잭션 안에서 실행 후 롤백)
 preview/                      화면 시안(예시 데이터, 서버 연결 없음). 배포하지 않아요
 .github/workflows/deploy.yml  main 에 올리면 학생 함수 배포 + 포털 사이트 다시 빌드
 ```

@@ -1,6 +1,7 @@
 // 모아보드 학생 쪽. 학생은 DB 를 직접 쓰지 못하고 이 함수만 거친다(세션·참여 자격은 공통 입구 studentRequest 가 확인).
 //   content_id = 보드 id                    : 그 보드 하나
-//   content_id = APP_ENTRY_ID(수업 흐름 앱 전체) : "boards" 로 선생님 보드 목록 → 고른 board_id 로 나머지 action
+//   content_id = APP_ENTRY_ID(수업 흐름 앱 전체) : "boards" 로 선생님 보드 목록 → 고른 보드 id 를 content_id 로 나머지 action
+//     (studentRequest 의 entry: 앱 전체 자격으로 이 앱의 다른 보드도 통과. 그 보드가 이 학생의 선생님 것인지는 아래에서 s.teacher_id 로 확인)
 // action
 //   boards      보드 고르기 목록(APP_ENTRY_ID 일 때만)
 //   board       보드·칸·글(확인 전 글은 쓴 학생에게만, 친구 이름 숨기기 반영)
@@ -37,12 +38,14 @@ async function removeAnyFiles(admin: any, paths: (string | null | undefined)[]):
 
 const SLUG = "moaboard";
 const BOARD_COLS = "id, teacher_id, title, description, layout, needs_approval, allow_post, allow_comments, allow_like, allow_emoji, allow_files, show_names, comments_inline, bg_preset, bg_image_path, card_color, updated_at";
-const POST_COLS = "id, board_id, section_id, position, student_id, by_teacher, author_name, title, body, image_path, file_path, file_name, file_size, video_path, video_name, video_size, status, created_at, " +
-  "moaboard_comments(id, student_id, by_teacher, author_name, body, created_at), moaboard_reactions(actor_id, kind)";
+// 학생 글쓴이는 학생 id 로만 기록하고, 보여 줄 때 번호·별명을 붙여요(실명은 서버에 없음: 쌤허브 학생 가명 방식)
+const STUDENT = "student:students(id, number, nickname)";
+const POST_COLS = `id, board_id, section_id, position, student_id, by_teacher, title, body, image_path, file_path, file_name, file_size, video_path, video_name, video_size, status, created_at, ${STUDENT}, ` +
+  `moaboard_comments(id, student_id, by_teacher, body, created_at, ${STUDENT}), moaboard_reactions(actor_id, kind)`;
 const ACTIONS = ["boards", "board", "post", "edit", "delete", "comment", "uncomment", "react", "upload_url"];
 
 Deno.serve(async (req: Request) => {
-  const r = await studentRequest(req, SLUG);
+  const r = await studentRequest(req, SLUG, { entry: true });
   if ("res" in r) return r.res;
   const { admin, s, b, content_id } = r;
   const action = String(b.action ?? "");
@@ -58,7 +61,8 @@ Deno.serve(async (req: Request) => {
     return json(req, { ok: true, boards: data ?? [] });
   }
 
-  const boardId = content_id === APP_ENTRY_ID ? b.board_id : content_id;
+  const boardId = content_id === APP_ENTRY_ID ? b.board_id : content_id;   // board_id: 예전 화면(앱 전체 + board_id)과도 맞게
+  // 이 학생의 선생님 보드만(다른 선생님 보드 번호를 넣어도 찾지 못해요), 휴지통 보드는 빼요
   if (!isUuid(boardId)) return json(req, { error: "bad_request" }, 400);
   const { data: board } = await admin.from("moaboard_boards").select(BOARD_COLS).eq("id", boardId).eq("teacher_id", s.teacher_id).is("deleted_at", null).maybeSingle();
   if (!board) return fail(404, "not_found", "보드를 찾지 못했어요. 선생님께 확인해 주세요.");
@@ -108,7 +112,7 @@ Deno.serve(async (req: Request) => {
       const { data: last } = await (section_id ? q.eq("section_id", section_id) : q.is("section_id", null))
         .order("position", { ascending: false }).limit(1).maybeSingle();
       const { error } = await admin.from("moaboard_posts").insert({ board_id: board.id, position: (last?.position ?? -1) + 1,
-        student_id: me, by_teacher: false, author_name: s.student.name, ...c.v, section_id, status });
+        student_id: me, by_teacher: false, author_name: null, ...c.v, section_id, status });
       if (error) return fail(500, "server_error", "붙이지 못했어요. 잠시 후 다시 해 주세요.");
     } else {
       const p = await myPost(b.post_id);
@@ -131,7 +135,7 @@ Deno.serve(async (req: Request) => {
     const { count } = await admin.from("moaboard_comments").select("id, moaboard_posts!inner(board_id)", { count: "exact", head: true })
       .eq("student_id", me).eq("moaboard_posts.board_id", board.id);
     if ((count ?? 0) >= LIMITS.commentsPerStudent) return fail(429, "too_many", "댓글을 더 쓸 수 없어요.");
-    const { error } = await admin.from("moaboard_comments").insert({ post_id: p.id, student_id: me, by_teacher: false, author_name: s.student.name, body });
+    const { error } = await admin.from("moaboard_comments").insert({ post_id: p.id, student_id: me, by_teacher: false, author_name: null, body });
     if (error) return fail(500, "server_error", "댓글을 쓰지 못했어요. 잠시 후 다시 해 주세요.");
   } else if (action === "uncomment") {
     if (!isUuid(b.comment_id)) return json(req, { error: "bad_request" }, 400);

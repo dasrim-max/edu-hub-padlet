@@ -1,5 +1,6 @@
 // 팝업: 보드 만들기·설정, 글쓰기·고치기, 글 자세히 보기(댓글)
-import { h, put, fill, modal, icon, LAYOUTS, LIMITS, EMOJIS, VIDEO_EXT, checkFile, fileExt, fileSize, timeAgo, confirmBox, toast, videoEl, userMsg } from "./common.js";
+import { ask, openModal, openDrawer } from "/shared/dialog.js";
+import { h, fill, icon, LAYOUTS, LIMITS, EMOJIS, VIDEO_EXT, checkFile, fileExt, fileSize, timeAgo, toast, videoEl, userMsg, dlgClass } from "./common.js";
 import { BG_PRESETS, CARD_COLORS } from "./board-style.js";
 
 // ---------------------------------------------------------------------------
@@ -18,22 +19,6 @@ const PERMS = [
 export const BOARD_DEFAULTS = { layout: "wall", needs_approval: false, allow_post: true, allow_comments: true,
   allow_like: true, allow_emoji: true, allow_files: true, show_names: true, comments_inline: true };
 
-/** 오른쪽 서랍(보드 설정 시안 A): 보드를 가리지 않고 옆에 열려서, 꾸미기를 바꾸면 뒤 화면에 바로 보여요. Esc 로 닫기 */
-function drawer({ title, onClose }) {
-  const tid = `mb-d-${Math.random().toString(36).slice(2, 8)}`;
-  const body = h("div", { class: "mb-drawer__body" });
-  const foot = h("footer", { class: "mb-drawer__foot" });
-  const last = document.activeElement;
-  const box = h("aside", { class: "mb-drawer mb-dlg", role: "dialog", "aria-labelledby": tid },
-    h("header", { class: "mb-drawer__head" }, h("h2", { id: tid, text: title }),
-      h("button", { class: "mb-drawer__x", type: "button", "aria-label": "닫기 (Esc)", onclick: () => close() }, icon("close"))));
-  const onKey = (e) => { if (e.key === "Escape" && !document.querySelector(".ss-scrim:not([hidden])")) { e.stopPropagation(); close(); } };
-  function close() { box.remove(); removeEventListener("keydown", onKey, true); last?.focus?.(); onClose?.(); }
-  addEventListener("keydown", onKey, true);
-  document.querySelector(".mb-drawer")?.remove();   // 하나만
-  return { box, body, foot, close, mount: (tabs) => { box.append(tabs, body, foot); document.body.append(box); } };
-}
-
 /**
  * 보드 만들기·설정(오른쪽 서랍 + 위쪽 탭). 탭마다 스크롤 없이 한 화면에 들어가요.
  * onSave(values) 가 오류 문구를 돌려주면 창에 보여 줘요. onDelete 가 있으면 고급 탭에 "휴지통으로 옮기기".
@@ -42,7 +27,7 @@ function drawer({ title, onClose }) {
  */
 export function openBoardDialog({ board = null, onSave, onDelete, upload = null, onPreview = null, onClose = null }) {
   const v = { ...BOARD_DEFAULTS, ...(board || {}) };
-  const m = drawer({ title: board ? "보드 설정" : "새 보드 만들기", onClose });
+  let m = null;   // 아래에서 공통 옆 창(openDrawer)으로 열어요
   const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
   const title = h("input", { class: "ss-input", id: "mb-b-title", maxlength: LIMITS.boardTitle, value: v.title || "", placeholder: "예: 우리 반 환경 캠페인", required: true });
   const desc = h("textarea", { class: "ss-input mb-textarea", id: "mb-b-desc", maxlength: LIMITS.boardDesc, rows: 3, placeholder: "학생에게 보일 안내 한 줄 (없어도 돼요)" });
@@ -132,7 +117,7 @@ export function openBoardDialog({ board = null, onSave, onDelete, upload = null,
     ["react", "반응·댓글", [permGroup(["allow_comments", "comments_inline", "allow_like", "allow_emoji"])]],
     onDelete && ["adv", "고급", [h("p", { class: "mb-hint", text: `휴지통으로 옮기면 학생이 들어올 수 없어요. 30일 안에 보드 목록의 휴지통에서 되살릴 수 있어요.` }),
       h("button", { class: "ss-btn ss-btn--danger mb-drawer__trash", type: "button", onclick: async () => {
-        const ok = await confirmBox({ title: "휴지통으로 옮길까요?", text: `'${v.title}' 보드를 휴지통으로 옮겨요. 30일 안에 되살릴 수 있어요.`, ok: "휴지통으로" });
+        const ok = await ask({ title: "휴지통으로 옮길까요?", text: `'${v.title}' 보드를 휴지통으로 옮겨요. 30일 안에 되살릴 수 있어요.`, ok: "휴지통으로", danger: true });
         if (ok) { m.close(); onDelete(); }
       } }, icon("trash"), " 휴지통으로 옮기기")]],
   ].filter(Boolean);
@@ -150,8 +135,6 @@ export function openBoardDialog({ board = null, onSave, onDelete, upload = null,
     if (i < 0) return;
     const nx = list[(i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length]; nx.focus(); pick(nx.dataset.tab);
   });
-  put(m.body, err, Object.values(panes));
-  syncPerm();   // 스위치가 줄에 들어간 뒤에
 
   const save = h("button", { class: "ss-btn ss-btn--main", type: "button", text: board ? "저장" : "만들기" });
   const say = (t, tab) => { err.textContent = t; err.hidden = false; if (tab) pick(tab); };
@@ -168,8 +151,10 @@ export function openBoardDialog({ board = null, onSave, onDelete, upload = null,
     if (bad) { say(bad); save.disabled = false; save.textContent = board ? "저장" : "만들기"; return; }
     m.close();
   };
-  m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), save);
-  m.mount(tabs);
+  // 공통 옆 창(오른쪽): 탭은 위에 붙어 있고, 탭마다 스크롤 없이 한 화면. 꾸미기를 바꾸면 뒤의 보드에 바로 보여요
+  m = dlgClass(openDrawer({ title: board ? "보드 설정" : "새 보드 만들기", body: [tabs, err, ...Object.values(panes)],
+    foot: [h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), save], onClose: () => onClose?.() }), "mb-drawer", "mb-dlg");
+  syncPerm();
   title.focus();
   return m;
 }
@@ -187,11 +172,16 @@ export function openBoardDialog({ board = null, onSave, onDelete, upload = null,
  * @param o.onSubmit(values) 오류 문구를 돌려주면 보여 줘요
  */
 export function openCompose({ post = null, sections = [], sectionId = null, allowFiles = true, student = false, notice = "", upload, onSubmit }) {
-  const m = modal({ title: post ? "글 고치기" : "글 쓰기", cls: student ? "mb-dlg mb-sheet" : "mb-dlg" });
   const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
-  const say = (t) => { err.textContent = t; err.hidden = !t; };
+  // 안내(예: "선생님이 확인하면 친구들에게 보여요")는 성공 안내처럼 보이지 않게, 오류가 있으면 감추고 오류를 맨 위에 보여 줘요
+  const noticeEl = notice ? h("div", { class: "ss-alert ss-alert--warn", text: notice }) : null;
+  const say = (t) => {
+    err.textContent = t; err.hidden = !t;
+    if (noticeEl) noticeEl.hidden = !!t;
+    if (t) err.scrollIntoView?.({ block: "nearest" });
+  };
   const title = h("input", { class: "ss-input" + (student ? " ss-input--lg" : ""), id: "mb-p-title", maxlength: LIMITS.title, placeholder: "제목 (없어도 돼요)", value: post?.title || "" });
-  const body = h("textarea", { class: "ss-input mb-textarea" + (student ? " ss-input--lg" : ""), id: "mb-p-body", maxlength: LIMITS.body, rows: student ? 5 : 6, placeholder: "생각을 적어 주세요", "data-autofocus": true });
+  const body = h("textarea", { class: "ss-input mb-textarea" + (student ? " ss-input--lg" : ""), id: "mb-p-body", maxlength: LIMITS.body, rows: student ? 5 : 6, placeholder: "생각을 적어 주세요" });
   body.value = post?.body || "";
   const count = h("small", { class: "mb-count", "aria-live": "polite" });
   const upd = () => (count.textContent = `${body.value.length} / ${LIMITS.body}`);
@@ -245,12 +235,6 @@ export function openCompose({ post = null, sections = [], sectionId = null, allo
     h("button", { class: "ss-btn ss-btn--ghost" + (student ? " ss-btn--lg" : ""), type: "button", onclick: () => pickFile.click() }, icon("clip"), " 파일"),
     pickImg, pickVideo, pickFile);
 
-  put(m.body, err,
-    notice && h("div", { class: "ss-alert ss-alert--warn", text: notice }),
-    sec && h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-sec", text: "칸" }), sec),
-    h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-title", text: "제목" }), title),
-    h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-body", text: "내용" }), body, count),
-    tools, attach);
 
   const send = h("button", { class: "ss-btn ss-btn--main" + (student ? " ss-btn--lg" : ""), type: "button", text: post ? "고치기" : "붙이기" });
   send.onclick = async () => {
@@ -263,8 +247,17 @@ export function openCompose({ post = null, sections = [], sectionId = null, allo
     if (bad) { say(bad); send.disabled = false; send.textContent = post ? "고치기" : "붙이기"; return; }
     m.close();
   };
-  m.foot.append(h("button", { class: "ss-btn" + (student ? " ss-btn--lg" : ""), type: "button", text: "취소", onclick: () => m.close() }), send);
-  m.focus();
+  // 공통 팝업. 학생은 화면 전체를 덮는 한 장(큰 글자·큰 버튼)
+  const m = openModal({ title: post ? "글 고치기" : "글 쓰기", large: student,
+    body: [err,
+      noticeEl,
+      sec && h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-sec", text: "칸" }), sec),
+      h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-title", text: "제목" }), title),
+      h("div", { class: "mb-field" }, h("label", { class: "ss-label", for: "mb-p-body", text: "내용" }), body, count),
+      tools, attach].filter(Boolean),
+    foot: [h("button", { class: "ss-btn" + (student ? " ss-btn--lg" : ""), type: "button", text: "취소", onclick: () => m.close() }), send] });
+  dlgClass(m, "mb-dlg", ...(student ? ["mb-sheet"] : []));
+  body.focus();
   return m;
 }
 
@@ -273,8 +266,7 @@ export function openCompose({ post = null, sections = [], sectionId = null, allo
 // ---------------------------------------------------------------------------
 /** get() 은 지금 글(실시간으로 바뀌면 다시 그려요). actions: { addComment, deleteComment, canDelete(c) } */
 export function openPostDetail({ get, board, student = false, showName, actions, subscribe }) {
-  let off = null;
-  const m = modal({ title: "글 보기", wide: !student, cls: student ? "mb-dlg mb-sheet" : "mb-dlg", onClose: () => off?.() });
+  let off = null, m = null;
   const view = h("div", { class: "mb-detail" });
   const list = h("ul", { class: "mb-comments", "aria-label": "댓글" });
   const err = h("div", { class: "ss-alert ss-alert--error", role: "alert", hidden: true });
@@ -307,8 +299,10 @@ export function openPostDetail({ get, board, student = false, showName, actions,
         : [h("li", { class: "mb-comment mb-comment--empty", text: "아직 댓글이 없어요. 첫 댓글을 남겨 보세요." })]));
     }
   }
-  put(m.body, view, board.allow_comments && h("h3", { class: "mb-sub", text: "댓글" }), board.allow_comments && list, err, form);
-  m.foot.append(h("button", { class: "ss-btn" + (student ? " ss-btn--lg" : ""), type: "button", text: "닫기", onclick: () => m.close() }));
+  // 공통 팝업(닫기는 팝업 위쪽 "닫기"·Esc·바깥 누르기). 학생은 화면 전체를 덮는 한 장
+  m = dlgClass(openModal({ title: "글 보기", wide: !student, large: student, onClose: () => off?.(),
+    body: [view, board.allow_comments && h("h3", { class: "mb-sub", text: "댓글" }), board.allow_comments && list, err, form].filter(Boolean) }),
+    "mb-dlg", ...(student ? ["mb-sheet"] : []));
   draw();
   off = subscribe(draw);
   return m;

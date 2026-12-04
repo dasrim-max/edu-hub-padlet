@@ -11,7 +11,7 @@
 //   학생: const me = await initStudent({ appSlug: SLUG, contentId: c })  (자동 로그아웃 경고도 여기서 켜져요)
 //   api-demo.js 를 api-teacher.js / api-student.js 로 바꿔 끼워요.
 import * as api from "./api-demo.js";
-import { h, APP_NAME, VERSION } from "../site/js/common.js";
+import { APP_NAME, VERSION } from "../site/js/common.js";
 import { mountList } from "../site/js/list.js";
 import { mountBoard } from "../site/js/board.js";
 
@@ -20,20 +20,9 @@ const root = document.getElementById("app");
 const barHost = document.getElementById("bar");
 const DEMO_FIRST_BOARD = "00000000-0000-4000-8000-000000000001";
 
-/** 쌤허브가 띄운 앱 창처럼: 왼쪽 위 앱 이름표(이름 + 버전, 앱 버튼은 이름표 오른쪽). 개발 시: initHub({ appVersion }) 가 같은 일을 해요 */
-const badgeMod = await import("/shared/appbadge.js").catch(() => null);   // 포털에 이름표가 아직 없으면 예전 줄
-function appBar() {
-  if (badgeMod) { barHost.replaceChildren(); return badgeMod.mountAppBadge({ name: APP_NAME, version: VERSION, home: "./" }); }
-  const btns = h("span", { class: "mb-appbar__btns" });
-  barHost.replaceChildren(h("header", { class: "ss-appbar" },
-    h("span", { class: "ss-appbar__name", text: APP_NAME }), h("span", { class: "ss-badge mb-ver", text: `v${VERSION}` }), h("span", { class: "ss-appbar__sp" }), btns));
-  return {
-    addAction(label, fn) {
-      const b = h("button", { class: "ss-appbtn" + (btns.children.length ? " ss-appbtn--sub" : ""), type: "button", text: label, onclick: fn });
-      btns.append(b); return b;
-    },
-  };
-}
+/** 쌤허브가 띄운 앱 창처럼 왼쪽 위 앱 이름표(실제: initApp → initHub({ appVersion, appHome }) 가 띄워요) */
+const { mountAppBadge } = await import("/shared/appbadge.js");
+const appBar = () => { barHost.replaceChildren(); document.documentElement.setAttribute("data-ss-appbadge", ""); return mountAppBadge({ name: APP_NAME, version: VERSION, home: "./" }); };
 
 if (q.get("as") === "student") {
   document.body.classList.add("mb-body--stu");

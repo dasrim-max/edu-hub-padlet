@@ -1,6 +1,10 @@
 // 모아보드 화면 공통 도구. 교사·학생이 입력한 글은 모두 textContent 로만 넣어요(h()의 text·자식 글자).
 import { h } from "/shared/ui.js";
+import * as hubUtil from "/shared/util.js";
 export { h };
+
+/** 학생 화면의 글쓴이(쌤허브 학생 가명 방식): 자기 글은 "★ 나", 친구는 "7번 · 파란고래". 공통 모듈 labelFor 를 써요(없는 예전 포털이면 비워 둠) */
+export const labelFor = (s, me) => (typeof hubUtil.labelFor === "function" && s ? hubUtil.labelFor(s, me) : "");
 /** append/replaceChildren 은 null·false 를 글자로 넣으므로, 빈 값을 걸러서 넣어요 */
 const only = (a) => a.flat().filter((x) => x != null && x !== false && x !== "");
 export const put = (el, ...kids) => el.append(...only(kids));
@@ -8,7 +12,7 @@ export const fill = (el, ...kids) => el.replaceChildren(...only(kids));
 
 export const SLUG = "moaboard";
 export const APP_NAME = "모아보드";
-export const VERSION = "1.0";   // 선생님이 정할 때만 올려요. initHub({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
+export const VERSION = "1.1";   // 선생님이 정할 때만 올려요. initHub({ appVersion }) 로 넘겨 쌤허브 앱 이름표에 보여요
 
 export const LAYOUTS = [
   ["wall", "담벼락", "글이 빈 곳부터 차곡차곡 붙어요"],
@@ -107,43 +111,13 @@ export function icon(name, cls = "mb-ico") {
 export const iconBtn = (name, label, props = {}) =>
   h("button", { type: "button", ...props }, icon(name), h("span", { class: "mb-btnlabel", text: label }));
 
-/** 공통 팝업 틀(ss-scrim > ss-modal). 닫으면 지우고 원래 자리로 포커스를 돌려요 */
-export function modal({ title, wide = false, cls = "", onClose } = {}) {
-  const tid = `mb-m-${Math.random().toString(36).slice(2, 8)}`;
-  const body = h("div", { class: "ss-modal__body" });
-  const foot = h("div", { class: "ss-modal__foot" });
-  const head = h("div", { class: "ss-modal__head" }, h("h2", { id: tid, text: title }));
-  const box = h("div", { class: `ss-modal${wide ? " ss-modal--wide" : ""} ${cls}`.trim() }, head, body, foot);
-  const scrim = h("div", { class: "ss-scrim", role: "dialog", "aria-modal": "true", "aria-labelledby": tid }, box);
-  const last = document.activeElement;
-  const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-  function close() { scrim.remove(); removeEventListener("keydown", onKey, true); last?.focus?.(); onClose?.(); }
-  addEventListener("keydown", onKey, true);
-  scrim.addEventListener("mousedown", (e) => { if (e.target === scrim) close(); });
-  document.body.append(scrim);
-  return { scrim, box, head, body, foot, close, focus: () => box.querySelector("[data-autofocus], input, textarea, select, button")?.focus() };
-}
+/** 공통 팝업(/shared/dialog.js 의 openModal·openDrawer)에 모아보드 모양 class 를 더해요(.mb-dlg: 앱 CSS 를 팝업 안으로 좁히는 이름) */
+export const dlgClass = (m, ...cls) => { m.el.firstElementChild.classList.add(...cls); return m; };
 
 /** 오류에서 화면에 보여 줄 문구: 서버·공통 모듈이 준 한국어 안내, 없으면 fallback */
 export const userMsg = (e, fallback) => e?.userMessage || (/[가-힣]/.test(e?.message || "") ? e.message : fallback);
 
 export function toast(text, opt) { window.SSUI?.toast(text, opt); }
-
-/** 확인 창(지우기 등 되돌릴 수 없는 일에만) */
-export function confirmBox({ title, text, ok = "지우기", danger = true }) {
-  return new Promise((done) => {
-    let answered = false;
-    const m = modal({ title, onClose: () => { if (!answered) done(false); } });
-    m.body.append(h("p", { text }));
-    const yes = h("button", { class: `ss-btn ${danger ? "ss-btn--danger" : "ss-btn--main"}`, type: "button", text: ok,
-      onclick: () => { answered = true; m.close(); done(true); } });
-    m.foot.append(h("button", { class: "ss-btn", type: "button", text: "취소", onclick: () => m.close() }), yes);
-    yes.focus();
-  });
-}
-
-export const errorBox = (text, retry) => h("div", { class: "ss-alert ss-alert--error mb-error", role: "alert" },
-  h("span", { text }), retry && h("button", { class: "ss-btn ss-btn--sm", type: "button", text: "다시 시도", onclick: retry }));
 
 /** 영상: 카드·글 보기·슬라이드쇼에 첫 장면을 미리보기로 보여 주고, 누르면 재생(#t=0.1 은 iPad·iPhone 에서도 첫 장면이 보이게) */
 export function videoEl(v, { cls = "mb-video", label = "" } = {}) {

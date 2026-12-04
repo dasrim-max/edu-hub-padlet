@@ -76,26 +76,32 @@ export function ownPath(path: string, own: { teacherId: string; boardId: string;
 export type Board = { id: string; title: string; description: string; layout: string; needs_approval: boolean; allow_post: boolean;
   allow_comments: boolean; allow_like: boolean; allow_emoji: boolean; allow_files: boolean; show_names: boolean; updated_at: string;
   bg_preset?: string | null; bg_image_path?: string | null; card_color?: string | null; comments_inline?: boolean };
+/** 학생(가명 방식): 실명 없이 번호·학생이 고른 별명. 화면이 labelFor(student, me) 로 "7번 · 파란고래" / "★ 나" 를 만든다 */
+export type StudentRef = { id: string; number: number | null; nickname: string | null };
 export type PostRow = { id: string; board_id: string; section_id: string | null; position: number; student_id: string | null; by_teacher: boolean;
-  author_name: string; title: string; body: string; image_path: string | null; file_path: string | null; file_name: string | null; file_size: number | null;
+  author_name?: string | null; student?: StudentRef | null; title: string; body: string; image_path: string | null; file_path: string | null; file_name: string | null; file_size: number | null;
   video_path?: string | null; video_name?: string | null; video_size?: number | null;
   status: string; created_at: string; moaboard_comments?: CommentRow[]; moaboard_reactions?: { actor_id: string; kind: string }[] };
-export type CommentRow = { id: string; student_id: string | null; by_teacher: boolean; author_name: string; body: string; created_at: string };
+export type CommentRow = { id: string; student_id: string | null; by_teacher: boolean; author_name?: string | null; student?: StudentRef | null; body: string; created_at: string };
 
 /**
- * 학생에게 보낼 보드. 확인 전 글은 쓴 학생에게만, 친구 이름 숨기기면 이름을 빼고 보내요.
+ * 학생에게 보낼 보드. 확인 전 글은 쓴 학생에게만, 친구 이름 숨기기면 글쓴이를 빼고 보내요.
+ * 글쓴이: 선생님 글은 author "선생님", 학생 글은 student { id, number, nickname }(실명·author_name 은 보내지 않아요).
  * urls: 파일 경로 → 잠깐 쓰는 주소
  */
 export function shapeBoard(board: Board, sections: { id: string; title: string; position: number }[], rows: PostRow[], me: string, urls: Map<string, string>) {
-  const name = (r: { by_teacher: boolean; student_id: string | null; author_name: string }) =>
-    r.by_teacher ? "선생님" : r.student_id === me ? r.author_name : board.show_names ? r.author_name : "";
+  const who = (r: { by_teacher: boolean; student_id: string | null; student?: StudentRef | null }) => {
+    if (r.by_teacher) return { author: "선생님", student: null };
+    const show = r.student_id === me || board.show_names;
+    return { author: "", student: show && r.student ? { id: r.student.id, number: r.student.number ?? null, nickname: r.student.nickname ?? null } : null };
+  };
   const posts = rows.filter((p) => p.status === "visible" || p.student_id === me).map((p) => {
     const rx = (p.moaboard_reactions ?? []).filter((r) => r.kind === "like" ? board.allow_like : board.allow_emoji);
     const emojis: Record<string, number> = {};
     for (const r of rx) if (r.kind !== "like") emojis[r.kind] = (emojis[r.kind] || 0) + 1;
     return {
       id: p.id, board_id: p.board_id, section_id: p.section_id, position: p.position, title: p.title, body: p.body,
-      author: name(p), by_teacher: p.by_teacher, mine: !p.by_teacher && p.student_id === me, status: p.status,
+      ...who(p), by_teacher: p.by_teacher, mine: !p.by_teacher && p.student_id === me, status: p.status,
       image: p.image_path ? urls.get(p.image_path) ?? null : null, image_key: fileKey(p.image_path), image_path: p.student_id === me ? p.image_path : null,
       file: p.file_path ? { name: p.file_name, size: p.file_size ?? 0, url: urls.get(p.file_path) ?? null, key: fileKey(p.file_path), path: p.student_id === me ? p.file_path : null } : null,
       video: p.video_path ? { name: p.video_name ?? "영상", size: p.video_size ?? 0, url: urls.get(p.video_path) ?? null, key: fileKey(p.video_path), path: p.student_id === me ? p.video_path : null } : null,
@@ -103,7 +109,7 @@ export function shapeBoard(board: Board, sections: { id: string; title: string; 
       likes: rx.filter((r) => r.kind === "like").length, liked: rx.some((r) => r.kind === "like" && r.actor_id === me),
       emojis, my_emojis: rx.filter((r) => r.kind !== "like" && r.actor_id === me).map((r) => r.kind),
       comments: board.allow_comments ? (p.moaboard_comments ?? []).slice().sort((a, b) => a.created_at.localeCompare(b.created_at))
-        .map((c) => ({ id: c.id, author: name(c), body: c.body, by_teacher: c.by_teacher, mine: !c.by_teacher && c.student_id === me, created_at: c.created_at })) : [],
+        .map((c) => ({ id: c.id, ...who(c), body: c.body, by_teacher: c.by_teacher, mine: !c.by_teacher && c.student_id === me, created_at: c.created_at })) : [],
     };
   });
   return {

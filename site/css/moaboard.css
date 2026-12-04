@@ -9,7 +9,6 @@
 .mb-stage { min-width: 0; }
 .mb-app :is(h1, h2, h3, p) { margin: 0; }
 .mb-ico { width: 16px; height: 16px; flex: none; }
-.mb-appbar__btns { display: inline-flex; gap: 8px; flex-wrap: wrap; }
 .mb-card__sp { flex: 1; }
 
 /* ---- 머리(제목·안내·찾기) ---- */
@@ -20,8 +19,6 @@
 .mb-head__sp { flex: 1; }
 html[data-ss-appbadge] .mb-head__tools::before { content: ""; flex: 0 0 max(0px, calc(var(--ss-appbadge-w, 0px) - max(16px, env(safe-area-inset-left, 0px)) - 8px)); height: 36px; }
 html[data-ss-appbadge] .mb-tool--home { display: none; }
-.mb-badgehome { cursor: pointer; }
-.mb-badgehome:hover { text-decoration: underline; }
 /* 위쪽 메뉴 글자는 모든 쌤허브 앱이 같아요: --ss-appbadge-size(20px, 휴대폰 16px). 앱에서 값을 바꾸지 않아요 */
 .mb-app { --mb-menu: var(--ss-appbadge-size, 20px); --mb-menu-h: max(36px, calc(var(--mb-menu) * 1.8)); }
 .mb-head__tools { font-size: var(--mb-menu); }
@@ -48,15 +45,9 @@ html[data-ss-appbadge] .mb-tool--home { display: none; }
 .mb-hint { font-size: 13px; color: var(--ss-mut); }
 
 /* ---- 상태: 불러오는 중 · 빈 상태 · 오류 ---- */
-.mb-loading { display: grid; gap: 16px; }
-.mb-sk { height: 14px; border-radius: 8px; }
-.mb-sk--title { width: min(320px, 70%); height: 30px; }
-.mb-sk-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
-.mb-sk--card { height: 160px; border-radius: 14px; }
-.mb-sk--thumb { height: 120px; border-radius: 10px; }
-.mb-sk--short { width: 60%; }
-.mb-empty { max-width: 560px; justify-self: center; width: 100%; }
-.mb-error { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mb-empty { max-width: 560px; justify-self: center; width: 100%; display: grid; gap: 12px; justify-items: center; }
+.mb-empty > .ss-empty { width: 100%; }
+
 .mb-list__empty { padding: 18px 8px; text-align: center; font-size: 14px; opacity: .75; }
 
 /* ---- 글 카드 ---- */
@@ -210,7 +201,6 @@ html[data-ss-appbadge][data-mb-bg] .ss-appbadge { color: var(--mb-page-ink, var(
 .mb-bcard--new .mb-bcard__thumb { display: grid; place-items: center; background: var(--ap-card); box-shadow: none; outline: 2px dashed var(--ap-sep); outline-offset: -2px; color: var(--ap-text-2); }
 .mb-bcard--new .mb-bcard__thumb .mb-ico { width: 26px; height: 26px; }
 .mb-bcard--new .mb-bcard__title { color: var(--ap-text-2); font-weight: 400; }
-.mb-bcard--sk { pointer-events: none; }
 .mb-bcard .mb-menu { top: auto; }
 @media (hover: none) { .mb-bcard__star { opacity: 1; } }
 @media (max-width: 720px) {
@@ -321,6 +311,9 @@ html[data-ss-appbadge][data-mb-bg] .ss-appbadge { color: var(--mb-page-ink, var(
 .mb-body--stu .mb-emoji-pop button { width: 52px; height: 52px; font-size: 26px; }
 .mb-body--stu .mb-menu button { min-height: 52px; font-size: 20px; }
 .mb-body--stu .mb-list__empty { font-size: 20px; }
+.mb-body--stu .ss-empty b { font-size: 22px; }
+.mb-body--stu .ss-empty span, .mb-body--stu .ss-loading, .mb-body--stu .ss-errbox { font-size: 20px; }
+.mb-body--stu .ss-errbox .ss-btn { min-height: 52px; font-size: 20px; }
 .mb-fab__btn--stu { min-height: 60px; font-size: 22px; padding: 0 28px; }
 .mb-body--stu .mb-fab { left: 50%; right: auto; transform: translateX(-50%); }
 /* 학생 글쓰기·글 보기: 화면 전체를 덮는 한 장 */
@@ -330,6 +323,8 @@ html[data-ss-appbadge][data-mb-bg] .ss-appbadge { color: var(--mb-page-ink, var(
 .mb-sheet .ss-label { font-size: 18px; }
 .mb-sheet .ss-modal__head h2 { font-size: 26px; }
 .mb-sheet .ss-modal__foot .ss-btn { min-height: 56px; flex: 1; }
+/* 학생 화면 기준: 버튼 글자 20px·높이 52px 이상(위쪽 "닫기"도) */
+.mb-sheet .ss-btn { min-height: 52px; font-size: 20px; }
 .mb-sheet .ss-alert, .mb-sheet .mb-comment { font-size: 18px; }
 .mb-sheet .mb-textarea { font-size: 20px; }
 .mb-sheet .ss-check, .mb-sheet .mb-detail__meta { font-size: 18px; }
@@ -366,18 +361,6 @@ html[data-ss-appbadge][data-mb-bg] .ss-appbadge { color: var(--mb-page-ink, var(
 .mb-dlg :is(h3, p) { margin: 0; }
 .mb-detail__img { max-height: 38dvh; }
 .mb-tools .ss-btn { flex: 1 1 120px; }
-@media (max-width: 720px) {
-  .mb-body .ss-appbar { flex-wrap: wrap; row-gap: 6px; padding-top: 8px; padding-bottom: 8px; }
-  .mb-body .ss-appbar .ss-appbtn { min-height: 34px; padding: 0 10px; font-size: 14px; }
-}
-
-/* 학생: 보드 고르기(수업 흐름 "앱 전체") */
-.mb-pick { display: grid; gap: 12px; }
-.mb-pick__btn { min-height: 64px; padding: 12px 20px; text-align: left; cursor: pointer; overflow-wrap: anywhere;
-  background: var(--as-card); color: var(--as-ink); border: var(--as-bw, 1px) solid var(--as-bd, var(--ap-sep)); border-radius: var(--as-rad, 12px); box-shadow: var(--as-sh, var(--ap-shadow));
-  font: 400 22px/1.3 var(--as-fh, inherit); }
-.mb-pick__btn:hover { transform: translateY(-2px); }
-@media (prefers-reduced-motion: reduce) { .mb-pick__btn:hover { transform: none; } }
 
 /* ---- 보드 꾸미기(색·무늬 값은 moaboard-style.css) ---- */
 /* 카드 색을 고르면 모든 카드가 그 색 */
@@ -436,20 +419,16 @@ a.mb-bcard__title { color: inherit; text-decoration: none; }
 a.mb-bcard__title:hover { text-decoration: underline; }
 
 /* ---- 보드 설정(시안 A): 오른쪽 서랍 + 위쪽 탭. 탭마다 스크롤 없이 한 화면 ---- */
-.mb-drawer { position: fixed; z-index: 90; top: max(12px, env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: max(12px, env(safe-area-inset-bottom, 0px));
-  width: min(460px, calc(100vw - 24px)); display: flex; flex-direction: column; border-radius: 22px;
-  background: var(--ap-card); color: var(--ap-text); box-shadow: var(--ap-shadow-lg); font: 14px/1.5 var(--ss-font-body); }
-.mb-drawer__head { display: flex; align-items: center; gap: 8px; padding: 16px 18px 6px; }
-.mb-drawer__head h2 { flex: 1; margin: 0; font-size: 20px; }
-.mb-drawer__x { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--ap-fill); color: var(--ap-text); cursor: pointer; }
-.mb-drawer__tabs { display: flex; gap: 2px; padding: 0 10px; border-bottom: 1px solid var(--ap-sep); overflow-x: auto; scrollbar-width: none; }
+/* 공통 옆 창(/shared/dialog.js openDrawer, .ss-drawer)에 모아보드 설정 모양을 더해요. 뒤의 보드가 보이게 어둡게 덮지 않아요 */
+.ss-scrim:has(> .mb-drawer) { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.mb-drawer { width: min(460px, 100vw); min-height: 100dvh; font: 14px/1.5 var(--ss-font-body); }   /* 내용이 짧아도 화면 끝까지(공통 옆 창은 짧으면 줄어듦: 포털에 알림) */
+.mb-drawer .ss-modal__body { padding: 0 18px 16px; gap: 12px; overflow-y: auto; min-height: 0; max-height: none; }
+.mb-drawer__tabs { position: sticky; top: 0; z-index: 1; display: flex; gap: 2px; margin: 0 -18px; padding: 0 10px; border-bottom: 1px solid var(--ap-sep); background: var(--pop-bg); overflow-x: auto; scrollbar-width: none; }
 .mb-drawer__tabs button { position: relative; flex: none; border: 0; background: transparent; padding: 10px 9px 12px; font: inherit; font-size: 14px; color: var(--ap-text-2); cursor: pointer; white-space: nowrap; }
 .mb-drawer__tabs button[aria-selected="true"] { color: var(--ap-accent-text); font-weight: 700; }
 .mb-drawer__tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 7px; right: 7px; bottom: -1px; height: 3px; border-radius: 3px; background: var(--ap-accent); }
-.mb-drawer__body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 18px; display: grid; gap: 12px; align-content: start; }
 .mb-drawer__pane { display: grid; gap: 14px; align-content: start; }
 .mb-drawer__pane[hidden] { display: none; }
-.mb-drawer__foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--ap-sep); }
 .mb-drawer__trash { justify-self: start; gap: 6px; }
 .mb-drawer .mb-textarea { min-height: 96px; }
 .mb-optcards--3 { grid-template-columns: repeat(3, 1fr); }
