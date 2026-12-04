@@ -76,8 +76,9 @@ export function ownPath(path: string, own: { teacherId: string; boardId: string;
 export type Board = { id: string; title: string; description: string; layout: string; needs_approval: boolean; allow_post: boolean;
   allow_comments: boolean; allow_like: boolean; allow_emoji: boolean; allow_files: boolean; show_names: boolean; updated_at: string;
   bg_preset?: string | null; bg_image_path?: string | null; card_color?: string | null; comments_inline?: boolean };
-/** 학생(가명 방식): 실명 없이 번호·학생이 고른 별명. 화면이 labelFor(student, me) 로 "7번 · 파란고래" / "★ 나" 를 만든다 */
-export type StudentRef = { id: string; number: number | null; nickname: string | null };
+/** 학생(가명 방식): 실명 없이 학년·반·번호·학생이 고른 별명. 화면이 labelFor(student, me) 로 "7번 · 파란고래" / "★ 나" 를 만든다
+ *  (교실 태블릿에 실명 표가 있으면 labelFor 가 학년·반·번호로 실명을 찾으므로 학년·반도 보낸다) */
+export type StudentRef = { id: string; grade?: number | null; class_no?: number | null; number: number | null; nickname: string | null };
 export type PostRow = { id: string; board_id: string; section_id: string | null; position: number; student_id: string | null; by_teacher: boolean;
   author_name?: string | null; student?: StudentRef | null; title: string; body: string; image_path: string | null; file_path: string | null; file_name: string | null; file_size: number | null;
   video_path?: string | null; video_name?: string | null; video_size?: number | null;
@@ -93,7 +94,9 @@ export function shapeBoard(board: Board, sections: { id: string; title: string; 
   const who = (r: { by_teacher: boolean; student_id: string | null; student?: StudentRef | null }) => {
     if (r.by_teacher) return { author: "선생님", student: null };
     const show = r.student_id === me || board.show_names;
-    return { author: "", student: show && r.student ? { id: r.student.id, number: r.student.number ?? null, nickname: r.student.nickname ?? null } : null };
+    // 학생이 지워졌으면(학년 말 자동 삭제 등) student_id·student 가 비어 있다 → 글쓴이 없이(화면이 깨지지 않게)
+    return { author: "", student: show && r.student?.id ? { id: r.student.id, grade: r.student.grade ?? null, class_no: r.student.class_no ?? null,
+      number: r.student.number ?? null, nickname: r.student.nickname ?? null } : null };
   };
   const posts = rows.filter((p) => p.status === "visible" || p.student_id === me).map((p) => {
     const rx = (p.moaboard_reactions ?? []).filter((r) => r.kind === "like" ? board.allow_like : board.allow_emoji);
