@@ -17,9 +17,9 @@ insert into moaboard_sections (id, board_id, title) values
   ('c0000000-0000-4000-8000-00000000000b','b0000000-0000-4000-8000-00000000000b','B칸');
 -- 학생 글(서버 함수가 넣는 것과 같음) 1개: 확인 기다림
 insert into moaboard_posts (id, board_id, section_id, student_id, author_name, body, status) values
-  ('d0000000-0000-4000-8000-00000000000a','b0000000-0000-4000-8000-00000000000a','c0000000-0000-4000-8000-00000000000a','aaaaaaaa-0000-4000-8000-000000000001','가짜학생1','학생 글','pending'),
-  ('d0000000-0000-4000-8000-00000000000b','b0000000-0000-4000-8000-00000000000b',null,null,'선생님','B 글','visible');
-update moaboard_posts set by_teacher = true where id = 'd0000000-0000-4000-8000-00000000000b';
+  ('d0000000-0000-4000-8000-00000000000a','b0000000-0000-4000-8000-00000000000a','c0000000-0000-4000-8000-00000000000a','aaaaaaaa-0000-4000-8000-000000000001',null,'학생 글','pending');
+insert into moaboard_posts (id, board_id, by_teacher, author_name, body, status) values
+  ('d0000000-0000-4000-8000-00000000000b','b0000000-0000-4000-8000-00000000000b',true,'선생님','B 글','visible');
 
 create temp table r (n int generated always as identity, name text, pass bool) on commit drop;
 grant all on r to authenticated, anon; grant usage, select on sequence r_n_seq to authenticated, anon;
@@ -160,6 +160,12 @@ insert into r(name,pass) select '가명: 학생 글·댓글 이름 없이 저장
 do $$ begin insert into moaboard_posts (board_id, by_teacher, author_name, body) values ('b0000000-0000-4000-8000-00000000000a', true, '   ', '빈 이름');
   insert into r(name,pass) values ('가명: 빈 글자 이름 거부', false);
 exception when check_violation then insert into r(name,pass) values ('가명: 빈 글자 이름 거부', true); end $$;
+do $$ begin insert into moaboard_posts (board_id, student_id, by_teacher, author_name, body) values ('b0000000-0000-4000-8000-00000000000a','aaaaaaaa-0000-4000-8000-000000000001', false, '홍길동', '실명 넣기');
+  insert into r(name,pass) values ('가명: 학생 글에 이름 저장 거부', false);
+exception when check_violation then insert into r(name,pass) values ('가명: 학생 글에 이름 저장 거부', true); end $$;
+do $$ begin insert into moaboard_comments (post_id, student_id, by_teacher, author_name, body) values ('d0000000-0000-4000-8000-0000000000aa','aaaaaaaa-0000-4000-8000-000000000001', false, '홍길동', '실명 댓글');
+  insert into r(name,pass) values ('가명: 학생 댓글에 이름 저장 거부', false);
+exception when check_violation then insert into r(name,pass) values ('가명: 학생 댓글에 이름 저장 거부', true); end $$;
 -- 명단에서 학생을 지우면 글은 남고(올린 사람 칸 비움) 파일 경로 확인이 막지 않는다
 delete from students where id='aaaaaaaa-0000-4000-8000-000000000001';
 insert into r(name,pass) select '학생 삭제: 글과 파일 경로는 남음', (select student_id is null and video_path is not null from moaboard_posts where id='d0000000-0000-4000-8000-00000000000a');

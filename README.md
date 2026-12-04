@@ -21,7 +21,7 @@ site/                         사이트로 내보내는 폴더 (포털의 apps.e
 supabase/
   migrations/20261121090000_moaboard.sql    표·RLS·실시간·파일 저장소·앱 등록(꺼진 상태)
   functions/moaboard-student/               학생 함수(index.ts) + 순수 로직(logic.ts) + 시험(logic.test.ts)
-  tests/moaboard_rls_test.sql               RLS 시험 40건(트랜잭션 안에서 실행 후 롤백)
+  tests/moaboard_rls_test.sql               RLS 시험 42건(트랜잭션 안에서 실행 후 롤백)
 preview/                      화면 시안(예시 데이터, 서버 연결 없음). 배포하지 않아요
 .github/workflows/deploy.yml  main 에 올리면 학생 함수 배포 + 포털 사이트 다시 빌드
 ```
