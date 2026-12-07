@@ -331,7 +331,7 @@ html[data-ss-appbadge][data-mb-bg] .ss-appbadge { color: var(--mb-page-ink, var(
 
 /* ---- 휴대폰 ---- */
 @media (max-width: 720px) {
-  .mb-app { padding-top: 14px; gap: 12px; --mb-menu: min(var(--ss-appbadge-size, 20px), 16px); }
+  .mb-app { padding-top: 14px; gap: 12px; }
   .mb-title { font-size: 24px; }
   .mb-head__sp { display: none; }
   /* 휴대폰: 이름표 옆에 학생 초대·슬라이드쇼·보드 설정, 다음 줄에 확인 기다림·글 찾기 */
