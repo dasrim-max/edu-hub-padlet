@@ -66,27 +66,22 @@ do $$ begin
   update moaboard_boards set teacher_id='22222222-2222-4222-8222-222222222222' where id='b0000000-0000-4000-8000-00000000000a';
   insert into r(name,pass) values ('교사A: 보드 주인 못 바꿈', false);
 exception when others then insert into r(name,pass) values ('교사A: 보드 주인 못 바꿈', true); end $$;
-insert into storage.objects (bucket_id, name) values ('moaboard-files','11111111-1111-4111-8111-111111111111/b0000000-0000-4000-8000-00000000000a/t/x.png');
-insert into r(name,pass) select '교사A: 자기 보드 폴더에 파일 올리기', (select count(*) from storage.objects)=1;
+-- 예전 경로(moaboard-files 형식)는 이제 받지 않는다(2026-12-07 정리)
 do $$ begin
-  insert into storage.objects (bucket_id, name) values ('moaboard-files','11111111-1111-4111-8111-111111111111/b0000000-0000-4000-8000-00000000000a/aaaaaaaa-0000-4000-8000-000000000001/x.png');
-  insert into r(name,pass) values ('교사A: 학생 폴더에는 못 올림', false);
-exception when others then insert into r(name,pass) values ('교사A: 학생 폴더에는 못 올림', true); end $$;
-do $$ begin
-  insert into storage.objects (bucket_id, name) values ('moaboard-files','22222222-2222-4222-8222-222222222222/b0000000-0000-4000-8000-00000000000b/t/x.png');
-  insert into r(name,pass) values ('교사A: 다른 교사 폴더에 못 올림', false);
-exception when others then insert into r(name,pass) values ('교사A: 다른 교사 폴더에 못 올림', true); end $$;
+  update moaboard_posts set image_path='11111111-1111-4111-8111-111111111111/b0000000-0000-4000-8000-00000000000a/t/eeeeeeee-0000-4000-8000-000000000001.png' where title='교사 글';
+  insert into r(name,pass) values ('예전 경로 거부', false);
+exception when others then insert into r(name,pass) values ('예전 경로 거부', true); end $$;
 
 do $$ begin
-  update moaboard_boards set bg_preset='cream-dots', card_color='pink', bg_image_path='11111111-1111-4111-8111-111111111111/b0000000-0000-4000-8000-00000000000a/t/bg.jpg' where id='b0000000-0000-4000-8000-00000000000a';
+  update moaboard_boards set bg_preset='cream-dots', card_color='pink', bg_image_path='moaboard/11111111-1111-4111-8111-111111111111/b0000000-0000-4000-8000-00000000000a/t/eeeeeeee-0000-4000-8000-0000000000bb.jpg' where id='b0000000-0000-4000-8000-00000000000a';
   insert into r(name,pass) values ('교사A: 보드 꾸미기(무늬·카드 색·자기 폴더 배경 사진) 저장', true);
 exception when others then insert into r(name,pass) values ('교사A: 보드 꾸미기(무늬·카드 색·자기 폴더 배경 사진) 저장', false); end $$;
 do $$ begin
-  update moaboard_boards set bg_image_path='22222222-2222-4222-8222-222222222222/b0000000-0000-4000-8000-00000000000b/t/x.jpg' where id='b0000000-0000-4000-8000-00000000000a';
+  update moaboard_boards set bg_image_path='moaboard/22222222-2222-4222-8222-222222222222/b0000000-0000-4000-8000-00000000000b/t/eeeeeeee-0000-4000-8000-0000000000bb.jpg' where id='b0000000-0000-4000-8000-00000000000a';
   insert into r(name,pass) values ('교사A: 다른 교사 파일을 배경으로 못 씀', false);
 exception when others then insert into r(name,pass) values ('교사A: 다른 교사 파일을 배경으로 못 씀', true); end $$;
 do $$ begin
-  update moaboard_posts set image_path='22222222-2222-4222-8222-222222222222/b0000000-0000-4000-8000-00000000000b/x/x.png' where id='d0000000-0000-4000-8000-00000000000a';
+  update moaboard_posts set image_path='moaboard/22222222-2222-4222-8222-222222222222/b0000000-0000-4000-8000-00000000000b/t/eeeeeeee-0000-4000-8000-0000000000bb.png' where id='d0000000-0000-4000-8000-00000000000a';
   insert into r(name,pass) values ('교사A: 다른 보드 파일을 글 사진으로 못 씀', false);
 exception when others then insert into r(name,pass) values ('교사A: 다른 보드 파일을 글 사진으로 못 씀', true); end $$;
 
@@ -136,7 +131,7 @@ do $$ begin
   if not found or (select folder_id from moaboard_boards where id='b0000000-0000-4000-8000-00000000000b') is null then raise exception 'blocked'; end if;
   insert into r(name,pass) values ('교사B: 다른 교사 폴더에 보드 못 넣음', false);
 exception when others then insert into r(name,pass) values ('교사B: 다른 교사 폴더에 보드 못 넣음', true); end $$;
-insert into r(name,pass) select '교사B: A의 댓글·반응·파일 안 보임', (select count(*) from moaboard_comments)=0 and (select count(*) from moaboard_reactions)=0 and (select count(*) from storage.objects)=0;
+insert into r(name,pass) select '교사B: A의 댓글·반응 안 보임', (select count(*) from moaboard_comments)=0 and (select count(*) from moaboard_reactions)=0;
 
 -- 미인증 교사·로그인 안 한 사람
 select set_config('request.jwt.claims', '{"sub":"33333333-3333-4333-8333-333333333333","role":"authenticated"}', true);
