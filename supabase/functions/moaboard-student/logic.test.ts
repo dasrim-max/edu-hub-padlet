@@ -1,38 +1,31 @@
 // 실행: node --experimental-strip-types --test supabase/functions/moaboard-student/logic.test.ts
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkPost, fileKey, isHubPath, ownFile, ownPath, shapeBoard, IMAGE_EXT, VIDEO_EXT, type Board, type PostRow } from "./logic.ts";
+import { checkPost, fileKey, isHubPath, ownFile, shapeBoard, IMAGE_EXT, VIDEO_EXT, type Board, type PostRow } from "./logic.ts";
 
 const T = "11111111-1111-4111-8111-111111111111", B = "b0000000-0000-4000-8000-00000000000a";
 const ME = "aaaaaaaa-0000-4000-8000-000000000001", YOU = "aaaaaaaa-0000-4000-8000-000000000002";
 const R = "cccccccc-0000-4000-8000-000000000009";
 const own = { teacherId: T, boardId: B, studentId: ME };
-
-test("내 폴더의 파일 경로만 받는다", () => {
-  assert.equal(ownPath(`${T}/${B}/${ME}/${R}.png`, own, IMAGE_EXT), true);
-  assert.equal(ownPath(`${T}/${B}/${YOU}/${R}.png`, own, IMAGE_EXT), false, "다른 학생 폴더");
-  assert.equal(ownPath(`${T}/${B}/t/${R}.png`, own, IMAGE_EXT), false, "교사 폴더");
-  assert.equal(ownPath(`${T}/${B}/${ME}/${R}.exe`, own, IMAGE_EXT), false, "확장자");
-  assert.equal(ownPath(`../${T}/${B}/${ME}/${R}.png`, own, IMAGE_EXT), false, "경로 장난");
-});
+const P = (who: string, ext = "png") => `moaboard/${T}/${B}/${who}/${R}.${ext}`;   // 공통 파일 모듈 경로
 
 test("글 검사: 빈 글·긴 글·파일 끈 보드", () => {
   assert.equal((checkPost({ title: " ", body: "" }, own, true) as { error: string }).error, "empty");
   assert.equal((checkPost({ body: "가".repeat(1001) }, own, true) as { error: string }).error, "bad_body");
-  assert.equal((checkPost({ body: "a", image_path: `${T}/${B}/${ME}/${R}.png` }, own, false) as { error: string }).error, "no_files");
+  assert.equal((checkPost({ body: "a", image_path: P(ME) }, own, false) as { error: string }).error, "no_files");
   const ok = checkPost({ title: " 제목 ", body: "내용\r\n둘째 줄", section_id: "x" }, own, true);
   assert.ok("v" in ok);
   if ("v" in ok) { assert.equal(ok.v.title, "제목"); assert.equal(ok.v.body, "내용\n둘째 줄"); assert.equal(ok.v.section_id, null); }
-  const f = checkPost({ file: { path: `${T}/${B}/${ME}/${R}.pdf`, name: "../보고서.pdf", size: 1234 } }, own, true);
+  const f = checkPost({ file: { path: P(ME, "pdf"), name: "../보고서.pdf", size: 1234 } }, own, true);
   assert.ok("v" in f && f.v.file_name === ".._보고서.pdf" && f.v.file_size === 1234);
 });
 
 test("영상: 종류·크기 검사, 내 폴더 경로만, 영상만 있는 글도 됨", () => {
-  const ok = checkPost({ video: { path: `${T}/${B}/${ME}/${R}.mp4`, name: "발표.mp4", size: 1234 } }, own, true);
-  assert.ok("v" in ok && ok.v.video_path === `${T}/${B}/${ME}/${R}.mp4` && ok.v.video_name === "발표.mp4" && ok.v.video_size === 1234);
-  assert.equal((checkPost({ video: { path: `${T}/${B}/${YOU}/${R}.mp4` } }, own, true) as { error: string }).error, "bad_file", "다른 학생 영상");
-  assert.equal((checkPost({ video: { path: `${T}/${B}/${ME}/${R}.mp4` } }, own, false) as { error: string }).error, "no_files");
-  const out = shapeBoard(board(), [], [row({ id: "v", video_path: `${T}/${B}/${YOU}/${R}.mp4`, video_name: "v.mp4", video_size: 9 })], ME, new Map([[`${T}/${B}/${YOU}/${R}.mp4`, "https://signed/v"]]));
+  const ok = checkPost({ video: { path: P(ME, "mp4"), name: "발표.mp4", size: 1234 } }, own, true);
+  assert.ok("v" in ok && ok.v.video_path === P(ME, "mp4") && ok.v.video_name === "발표.mp4" && ok.v.video_size === 1234);
+  assert.equal((checkPost({ video: { path: P(YOU, "mp4") } }, own, true) as { error: string }).error, "bad_file", "다른 학생 영상");
+  assert.equal((checkPost({ video: { path: P(ME, "mp4") } }, own, false) as { error: string }).error, "no_files");
+  const out = shapeBoard(board(), [], [row({ id: "v", video_path: P(YOU, "mp4"), video_name: "v.mp4", video_size: 9 })], ME, new Map([[P(YOU, "mp4"), "https://signed/v"]]));
   assert.deepEqual(out.posts[0].video, { name: "v.mp4", size: 9, url: "https://signed/v", key: R, path: null }, "경로 전체는 다른 학생에게 보내지 않음");
 });
 
@@ -49,7 +42,7 @@ test("새 경로(공통 파일 모듈): 이 학생·이 보드·이 교사 것�
   assert.equal(ownFile(hub(ME, B, T, "mp4"), own, VIDEO_EXT), true);
   assert.equal(ownFile(`moaboard/${T}/${B}/${ME}/../${R}.png`, own, IMAGE_EXT), false, "../");
   assert.equal(ownFile(`quiz/${T}/${B}/${ME}/${R}.png`, own, IMAGE_EXT), false, "다른 앱");
-  assert.equal(ownFile(`${T}/${B}/${ME}/${R}.png`, own, IMAGE_EXT), true, "예전 경로도 전환 기간에는 받음");
+  assert.equal(ownFile(`${T}/${B}/${ME}/${R}.png`, own, IMAGE_EXT), false, "예전 경로(moaboard-files)는 이제 받지 않음");
   assert.equal(fileKey(hub(ME)), R);
   assert.equal(fileKey(null), null);
 });
@@ -81,7 +74,7 @@ test("학생에게 보낼 보드: 확인 전 글은 내 것만, 이름 숨기기
 });
 
 test("보드 꾸미기: 무늬·카드 색 이름과 배경 사진 주소를 보내고, 경로는 보내지 않는다", () => {
-  const bgPath = `${T}/${B}/t/${R}.jpg`;
+  const bgPath = `moaboard/${T}/${B}/t/${R}.jpg`;
   const out = shapeBoard(board({ bg_preset: "cream-dots", card_color: "pink", bg_image_path: bgPath }), [], [], ME, new Map([[bgPath, "https://signed/bg"]]));
   assert.equal(out.board.bg_preset, "cream-dots");
   assert.equal(out.board.card_color, "pink");

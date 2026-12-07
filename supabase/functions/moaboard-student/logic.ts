@@ -5,8 +5,6 @@ import { isOwnPath, type PolicyOverride } from "../_shared/files.ts";
 
 export const APP_ENTRY_ID = "00000000-0000-4000-8000-00000000a99a";
 export const APP = "moaboard";
-/** 전환 기간에만: 예전 파일(첫 칸이 moaboard 가 아닌 경로)이 있는 버킷. 예전 파일을 모두 옮기면 지운다 */
-export const LEGACY_BUCKET = "moaboard-files";
 export const LIMITS = { title: 60, body: 1000, comment: 200, fileName: 200, imageBytes: 10 * 1024 * 1024, fileBytes: 20 * 1024 * 1024, videoBytes: 50 * 1024 * 1024,
   postsPerStudent: 30, commentsPerStudent: 100 };
 export const REACTIONS = ["like", "👍", "😊", "😮", "👏", "🤔"] as const;
@@ -16,7 +14,7 @@ export const FILE_EXT = ["pdf", "hwp", "hwpx", "doc", "docx", "xls", "xlsx", "pp
 
 /** 모아보드가 받는 종류·크기(쌤허브 공통 파일 모듈 issueUpload 의 policy) */
 export const POLICY: PolicyOverride = { image: { max: 10 * 1024 * 1024 }, video: { max: 50 * 1024 * 1024 }, file: { max: 20 * 1024 * 1024 } };
-/** 새 경로(공통 파일 모듈)인지: 첫 칸이 moaboard. 예전 경로와 가르는 판단은 이 함수 하나로만 한다 */
+/** 공통 파일 모듈 경로인지: 첫 칸이 moaboard */
 export const isHubPath = (p: unknown): p is string => typeof p === "string" && p.startsWith(`${APP}/`);
 /** 화면이 보기 주소를 다시 쓰려고 쓰는 짧은 이름(경로 마지막 칸의 무작위 id). 경로 전체는 학생에게 보내지 않는다 */
 export const fileKey = (p: string | null | undefined) => p ? (p.split("/").pop() || "").split(".")[0] || null : null;
@@ -58,19 +56,10 @@ export function checkPost(b: Record<string, unknown>, own: { teacherId: string; 
   return { ok: true, v: { title, body, image_path, file_path, file_name, file_size, video_path, video_name, video_size, section_id } };
 }
 
-/** 학생이 붙인 파일이 이 학생·이 보드 것이고 종류에 맞는지. 새 경로는 공통 모듈 isOwnPath, 예전 경로는 ownPath */
+/** 학생이 붙인 파일이 이 학생·이 보드 것이고 종류에 맞는지(공통 모듈 isOwnPath) */
 export function ownFile(path: string, own: { teacherId: string; boardId: string; studentId: string }, exts: string[]): boolean {
-  if (isHubPath(path)) {
-    return isOwnPath(path, { appSlug: APP, teacherId: own.teacherId, contentId: own.boardId, studentId: own.studentId })
-      && exts.includes(extOf(path));
-  }
-  return ownPath(path, own, exts);
-}
-
-/** 예전 경로: <교사>/<보드>/<학생>/<무작위>.<확장자> 만 받아요(다른 사람 파일을 붙일 수 없게). 전환 기간에만 */
-export function ownPath(path: string, own: { teacherId: string; boardId: string; studentId: string }, exts: string[]): boolean {
-  const m = /^([0-9a-f-]{36})\/([0-9a-f-]{36})\/([0-9a-f-]{36})\/[0-9a-f-]{36}\.([a-z0-9]{1,5})$/.exec(path);
-  return !!m && m[1] === own.teacherId && m[2] === own.boardId && m[3] === own.studentId && exts.includes(m[4]);
+  return isHubPath(path) && isOwnPath(path, { appSlug: APP, teacherId: own.teacherId, contentId: own.boardId, studentId: own.studentId })
+    && exts.includes(extOf(path));
 }
 
 export type Board = { id: string; title: string; description: string; layout: string; needs_approval: boolean; allow_post: boolean;

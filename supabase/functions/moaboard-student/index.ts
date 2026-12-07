@@ -13,27 +13,20 @@
 import { json } from "../_shared/common.ts";
 import { studentRequest } from "../_shared/student-app.ts";
 import { FileError, issueUpload, removeFiles as removeHubFiles, signedUrls } from "../_shared/files.ts";
-import { APP, APP_ENTRY_ID, LEGACY_BUCKET, LIMITS, POLICY, REACTIONS, checkPost, clean, isHubPath, isUuid, shapeBoard, type Board, type PostRow } from "./logic.ts";
+import { APP, APP_ENTRY_ID, LIMITS, POLICY, REACTIONS, checkPost, clean, isHubPath, isUuid, shapeBoard, type Board, type PostRow } from "./logic.ts";
 
-// ── 파일 저장소: 새 경로(moaboard/…)는 쌤허브 공통 파일 모듈, 예전 경로는 moaboard-files 버킷(전환 기간에만) ──
-// 이 두 함수만 저장소를 안다. 예전 파일을 모두 옮기면 LEGACY 부분을 지운다.
+// ── 파일: 모두 쌤허브 공통 파일 모듈(_shared/files.ts). 저장소(Supabase·R2)는 공통 모듈이 맡는다 ──
 // deno-lint-ignore no-explicit-any
 async function fileUrls(admin: any, paths: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
-  const hub = paths.filter(isHubPath), legacy = paths.filter((p) => !isHubPath(p));
+  const hub = paths.filter(isHubPath);
   for (let i = 0; i < hub.length; i += 200) for (const [p, u] of await signedUrls(admin, hub.slice(i, i + 200))) out.set(p, u);
-  if (legacy.length) {   // LEGACY
-    const { data } = await admin.storage.from(LEGACY_BUCKET).createSignedUrls(legacy, 3600);
-    for (const u of data ?? []) if (u.path && u.signedUrl) out.set(u.path, u.signedUrl);
-  }
   return out;
 }
 // deno-lint-ignore no-explicit-any
 async function removeAnyFiles(admin: any, paths: (string | null | undefined)[]): Promise<void> {
-  const list = [...new Set(paths.filter((p): p is string => !!p))];
-  const hub = list.filter(isHubPath), legacy = list.filter((p) => !isHubPath(p));
+  const hub = [...new Set(paths.filter((p): p is string => isHubPath(p)))];
   for (let i = 0; i < hub.length; i += 200) await removeHubFiles(admin, hub.slice(i, i + 200));
-  if (legacy.length) await admin.storage.from(LEGACY_BUCKET).remove(legacy);   // LEGACY
 }
 
 const SLUG = "moaboard";
