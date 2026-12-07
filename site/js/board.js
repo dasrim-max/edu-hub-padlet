@@ -88,9 +88,11 @@ export async function mountBoard({ root, api, boardId, role, me = {}, nameOf = n
   // ---- 보이는 이름(학생 실명은 서버에 없어요: 학생은 id·번호·별명으로만) ----
   //   교사 화면: nameOf(student) → 이 컴퓨터의 실명 표에 있으면 실명, 없으면 "7번 · 파란고래"
   //   학생 화면: 내 글 "★ 나", 친구 글 "7번 · 파란고래"(친구 이름 숨기기면 서버가 student 를 빼고 보내요)
+  //   학생을 명단에서 지웠으면(학년 말 자동 삭제 등) 글은 남고 글쓴이는 "지워진 학생"
   function showName(x) {
     if (x.by_teacher) return "선생님";
-    if (teacher) return x.student ? (nameOf ? nameOf(x.student) : labelFor(x.student, null)) : (x.author || "학생");
+    if (x.gone) return "지워진 학생";
+    if (teacher) return x.student ? (nameOf ? nameOf(x.student) : labelFor(x.student, null)) : "학생";
     if (x.mine) return "★ 나";
     return x.student ? labelFor(x.student, me) : "";
   }
@@ -342,7 +344,7 @@ export async function mountBoard({ root, api, boardId, role, me = {}, nameOf = n
       h("div", { class: "mb-head__text" },
         h("h1", { class: "mb-title", text: b.title }),
         b.description && h("p", { class: "mb-desc", text: b.description }),
-        h("p", { class: "mb-meta" }, teacher ? `글 ${all.filter((p) => p.status === "visible").length}개` : `${me.label || me.name || ""} 학생으로 들어왔어요`,
+        h("p", { class: "mb-meta" }, teacher ? `글 ${all.filter((p) => p.status === "visible").length}개` : `${me.label || ""} 학생으로 들어왔어요`,
           !teacher && !b.allow_post && " · 지금은 보기만 할 수 있어요")));
 
     const canWrite = teacher || b.allow_post;

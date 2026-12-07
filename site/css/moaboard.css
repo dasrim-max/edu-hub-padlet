@@ -78,7 +78,7 @@ html[data-ss-appbadge] .mb-tool--home { display: none; }
 .mb-iconbtn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; cursor: pointer;
   border: 0; border-radius: 50%; background: transparent; color: inherit; }
 .mb-iconbtn:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-.mb-linkbtn { border: 0; background: none; padding: 0 4px; color: var(--ap-red); font: inherit; font-size: 13px; cursor: pointer; }
+.mb-linkbtn { border: 0; background: none; padding: 0 4px; color: var(--as-danger); font: inherit; font-size: 13px; cursor: pointer; }
 
 /* 반응(좋아요·이모지·댓글) */
 .mb-reacts { display: inline-flex; flex-wrap: wrap; gap: 4px; position: relative; }
@@ -106,7 +106,7 @@ html[data-ss-appbadge] .mb-tool--home { display: none; }
   background: var(--ap-card); color: var(--ap-text); border-radius: 12px; box-shadow: var(--ap-shadow-lg); font-family: var(--ss-font-body); }
 .mb-menu button { text-align: left; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 .mb-menu button:hover, .mb-menu button:focus-visible { background: var(--ap-fill); }
-.mb-menu button.is-danger { color: var(--ap-red); }
+.mb-menu button.is-danger { color: var(--as-danger); }
 .mb-menu button[disabled] { opacity: .4; cursor: default; }
 
 /* ---- 배치 1: 담벼락 ---- */

@@ -31,7 +31,7 @@ if (app.role === "student") {
   const openBoard = (id) => mountBoard({ root, api: createStudentApi({ me, boardId: id }), role: "student", me, boardId: id, onTitle: setTitle });
   if (app.isEntry) {
     // 수업 흐름 "앱 전체"로 들어온 학생: 선생님 보드 중 하나를 골라요(하나뿐이면 바로 열려요)
-    await pickContent({ root, title: "보드를 골라요", text: `${me.label || me.name || ""} 학생으로 들어왔어요`,
+    await pickContent({ root, title: "보드를 골라요", text: `${me.label || ""} 학생으로 들어왔어요`,
       emptyTitle: "아직 보드가 없어요", emptyText: "선생님이 보드를 만들면 여기에 보여요.",
       load: async () => (await me.call("moaboard-student", { action: "boards", content_id: APP_ENTRY_ID })).boards
         .map((b) => ({ id: b.id, title: b.title })),
