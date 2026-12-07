@@ -103,4 +103,7 @@ test("지워진 학생의 글·댓글(학생 id 없음)도 글쓴이 없이 그�
   const out = shapeBoard(board({ show_names: true }), [], rows, ME, new Map());
   assert.equal(out.posts.length, 1); assert.equal(out.posts[0].student, null); assert.equal(out.posts[0].mine, false);
   assert.equal(out.posts[0].comments[0].student, null); assert.equal(out.posts[0].comments[0].body, "남은 댓글");
+  assert.equal(out.posts[0].gone, true); assert.equal(out.posts[0].comments[0].gone, true);
+  const live = shapeBoard(board({ show_names: false }), [], [row({ id: "hid" })], ME, new Map());
+  assert.equal(live.posts[0].gone, false, "친구 이름 숨기기는 지워진 학생이 아니에요"); assert.equal(live.posts[0].student, null);
 });

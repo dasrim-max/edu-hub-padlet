@@ -92,10 +92,11 @@ export type CommentRow = { id: string; student_id: string | null; by_teacher: bo
  */
 export function shapeBoard(board: Board, sections: { id: string; title: string; position: number }[], rows: PostRow[], me: string, urls: Map<string, string>) {
   const who = (r: { by_teacher: boolean; student_id: string | null; student?: StudentRef | null }) => {
-    if (r.by_teacher) return { author: "선생님", student: null };
+    if (r.by_teacher) return { author: "선생님", student: null, gone: false };
+    if (!r.student_id) return { author: "", student: null, gone: true };   // 명단에서 지워진 학생(학년 말 자동 삭제 등): 화면은 "지워진 학생"
     const show = r.student_id === me || board.show_names;
     // 학생이 지워졌으면(학년 말 자동 삭제 등) student_id·student 가 비어 있다 → 글쓴이 없이(화면이 깨지지 않게)
-    return { author: "", student: show && r.student?.id ? { id: r.student.id, grade: r.student.grade ?? null, class_no: r.student.class_no ?? null,
+    return { author: "", gone: false, student: show && r.student?.id ? { id: r.student.id, grade: r.student.grade ?? null, class_no: r.student.class_no ?? null,
       number: r.student.number ?? null, nickname: r.student.nickname ?? null } : null };
   };
   const posts = rows.filter((p) => p.status === "visible" || p.student_id === me).map((p) => {

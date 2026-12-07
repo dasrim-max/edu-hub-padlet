@@ -7,7 +7,7 @@ const BOARD_COLS = "id, title, description, layout, needs_approval, allow_post, 
 // 학생 글쓴이는 학생 id 로만 기록돼요. 보여 줄 때 번호·별명(+ 이 컴퓨터의 실명 표, nameOf)으로 바꿔요
 const STUDENT = "student:students(id, grade, class_no, number, nickname)";
 const POST_COLS = `id, board_id, section_id, position, student_id, by_teacher, author_name, title, body, image_path, file_path, file_name, file_size, video_path, video_name, video_size, status, created_at, ${STUDENT}, ` +
-  `moaboard_comments(id, by_teacher, author_name, body, created_at, ${STUDENT}), moaboard_reactions(actor_id, kind)`;
+  `moaboard_comments(id, student_id, by_teacher, author_name, body, created_at, ${STUDENT}), moaboard_reactions(actor_id, kind)`;
 const EDITABLE = ["title", "description", "layout", "needs_approval", "allow_post", "allow_comments", "allow_like", "allow_emoji", "allow_files", "show_names", "comments_inline", "bg_preset", "bg_image_path", "card_color", "folder_id", "favorite"];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => k in o).map((k) => [k, o[k]]));
 const must = ({ data, error }) => { if (error) throw error; return data; };
@@ -52,14 +52,14 @@ export function createTeacherApi(hub) {
         for (const r of rx) if (r.kind !== "like") emojis[r.kind] = (emojis[r.kind] || 0) + 1;
         return {
           id: p.id, board_id: p.board_id, section_id: p.section_id, position: p.position, title: p.title, body: p.body,
-          author: p.by_teacher ? p.author_name : "", student: p.student ?? null, by_teacher: p.by_teacher, mine: p.by_teacher, status: p.status, created_at: p.created_at,
+          author: p.by_teacher ? p.author_name : "", student: p.student ?? null, gone: !p.by_teacher && !p.student_id, by_teacher: p.by_teacher, mine: p.by_teacher, status: p.status, created_at: p.created_at,
           image: url(p.image_path), image_path: p.image_path,
           file: p.file_path ? { name: p.file_name, size: p.file_size ?? 0, url: url(p.file_path), path: p.file_path } : null,
           video: p.video_path ? { name: p.video_name || "영상", size: p.video_size ?? 0, url: url(p.video_path), path: p.video_path } : null,
           likes: rx.filter((r) => r.kind === "like").length, liked: rx.some((r) => r.kind === "like" && r.actor_id === me),
           emojis, my_emojis: rx.filter((r) => r.kind !== "like" && r.actor_id === me).map((r) => r.kind),
           comments: (p.moaboard_comments ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at))
-            .map((c) => ({ id: c.id, author: c.by_teacher ? c.author_name : "", student: c.student ?? null, body: c.body, by_teacher: c.by_teacher, mine: c.by_teacher, created_at: c.created_at })),
+            .map((c) => ({ id: c.id, author: c.by_teacher ? c.author_name : "", student: c.student ?? null, gone: !c.by_teacher && !c.student_id, body: c.body, by_teacher: c.by_teacher, mine: c.by_teacher, created_at: c.created_at })),
         };
       });
       last = { board, sections, posts };
